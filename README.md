@@ -1,5 +1,42 @@
 # Group Fit
 
+## December 7-20, 2026
+
+December is a separate two-week challenge, using the existing Pacific-time day
+boundary, participant identity, and invitation link. Returning members press
+**Join December**; new members join with their name as before. No entries are
+copied from previous months. October and November rules and data stay unchanged.
+
+- Weeks: December 7-13 and December 14-20; two rest days per full week.
+- Goal: 300 points per activity day, or 3,000 points per full-challenge participant.
+- Choose up to three activities daily, retaining the existing base caps and
+  400-point activity maximum. Choose one selected activity to double each day;
+  each activity can be doubled once per week. Choices reset December 14.
+- No assigned cheerleaders, opt-in controls, schedule generation, or bonuses.
+- Existing joining semantics apply: returning members start on joining (December 7
+  for early opt-ins); new members start with first points or opening-week Rest.
+  Partial starting weeks have no rest allowance. Unused rest is reserved at week
+  end; completed zero-point days automatically consume rest before extra misses
+  count toward the goal. Allowances do not carry over.
+
+### December launch
+
+1. Publish `database.rules.json` to the existing Firebase Realtime Database.
+   `node build-month-rules.cjs` regenerates it, including December.
+2. In Firebase Data, set only `settingsDecember2026/joinOpen` to boolean `true`.
+   Do not replace the database root or modify October/November records.
+3. Publish the updated app assets, including `index.html`, `group-challenge.js`,
+   `cheerleader.js`, `group-challenge.css`, and `service-worker.js`. Version 28
+   lets existing installations detect the update without reinstalling.
+   No December cheerleader workflow needs to run.
+
+Run `node verify-all.cjs` after changes and `node run-emulator.cjs` to check the
+actual Firebase rules engine. Local preview: `node preview.cjs`, then open
+<http://127.0.0.1:4173/?now=2026-12-07T20:00:00Z>. Use December 14 to check the
+weekly reset and December 21 to check read-only history. Local previews never
+contact the live database.
+
+
 The 400 Club counts activity points plus a claimed cheerleader bonus. For example,
 300 activity points plus a 100-point bonus qualifies; an unclaimed bonus does not.
 November shares only a verified club-qualification flag, not private assignments

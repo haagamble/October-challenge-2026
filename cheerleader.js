@@ -36,7 +36,7 @@ function buildCheerSchedule(members) {
 }
 
 async function ensureAutomaticCheerSchedule() {
-  if (MONTH_KEY === '2026-10' || !TEST_MODE || pendingOwnedSaves || cheerSaving) return;
+  if (IS_DECEMBER || MONTH_KEY === '2026-10' || !TEST_MODE || pendingOwnedSaves || cheerSaving) return;
   const key = `${TEST_STORAGE_KEY}-cheer-schedule`;
   const generate = () => {
     const saved = JSON.parse(localStorage.getItem(key) || 'null');
@@ -60,6 +60,7 @@ async function ensureAutomaticCheerSchedule() {
 }
 
 function renderAutomaticCheerSchedule() {
+  if (IS_DECEMBER) { document.getElementById('automaticCheerPanel')?.classList.add('hidden'); return; }
   const panel = document.getElementById('automaticCheerPanel');
   if (!panel) return;
   panel.classList.toggle('hidden', MONTH_KEY === '2026-10');
@@ -103,6 +104,7 @@ async function fetchCheerleader() {
 }
 
 function cheerBonus(uid, dateKey) {
+  if (IS_DECEMBER) return 0;
   if (!isChallengeDateKey(dateKey) || dateKey > actualTodayKey()) return 0;
   const claim = cheerClaims[dateKey];
   return cheerSchedule[dateKey]?.uid === uid && claim?.uid === uid && claim.status === 'claimed' ? 100 : 0;
@@ -162,6 +164,7 @@ async function updateCheerleader(status) {
 }
 
 function renderCheerleader() {
+  if (IS_DECEMBER) { for(const id of ['automaticCheerPanel','cheerleaderCard','cheerleaderNotice']) document.getElementById(id)?.classList.add('hidden'); return; }
   renderAutomaticCheerSchedule();
   const card = document.getElementById('cheerleaderCard');
   const notice = document.getElementById('cheerleaderNotice');

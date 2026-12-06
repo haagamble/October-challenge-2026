@@ -941,3 +941,6 @@ body:has(.history-dialog[open]) {
 
 .cheerleader-claim { display: flex; align-items: flex-start; gap: 10px; padding: 16px 0; line-height: 1.5; }
 .cheerleader-claim input { margin-top: 5px; width: 20px; height: 20px; flex-shrink: 0; }
+
+.december-double-picker { grid-column: 1 / -1; display: grid; gap: 8px; font-weight: 600; }
+.december-double-picker select { width: 100%; padding: 12px; font: inherit; border: 1px solid #aaa; border-radius: 8px; background: #fff; color: #222; }

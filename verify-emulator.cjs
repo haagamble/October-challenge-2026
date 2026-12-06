@@ -18,7 +18,7 @@ async function rulesAt(time){
 }
 async function signup(){const response=await fetch(`http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-key`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({returnSecureToken:true})});assert.equal(response.ok,true);return response.json();}
 async function main(){
-  await rulesAt();
+  await rulesAt(c.startAt);
   const [a,b]=await Promise.all([signup(),signup()]);
   const seed={settingsNovember2026:{joinOpen:true},groupChallengeOctober2026:{[a.localId]:{name:'Ann'},[b.localId]:{name:'Beth'}}};
   await allowed('',{admin:true,method:'PUT',value:seed});
@@ -74,6 +74,31 @@ async function main(){
   await allowed('',{token:owner.idToken,method:'PATCH',value:{...update('accepted'),[club]:null}});
   assert.equal(await allowed(bonus,{token:other.idToken}),0);
   assert.deepEqual(await allowed('groupChallengeOctober2026',{admin:true}),seed.groupChallengeOctober2026);
+  // December uses the same identities, independent records, and weekly choices.
+  const decTime=Date.UTC(2026,11,7,9);
+  await rulesAt(decTime);
+  await allowed('settingsDecember2026',{admin:true,method:'PUT',value:{joinOpen:true}});
+  await allowed('namesDecember2026/ann',{token:a.idToken,method:'PUT',value:a.localId});
+  const decMember=`groupChallengeDecember2026/${a.localId}`;
+  await allowed(decMember,{token:a.idToken,method:'PUT',value:{name:'Ann',nameKey:'ann',returning:true,cheerOptIn:false,joinedAt:decTime}});
+  const decEntry={selected:['walking','squats','plank'],values:{walking:40,squats:100,plank:300},doubleActivity:'walking'};
+  const decPath=day=>`${decMember}/entries/2026-12-${String(day).padStart(2,'0')}`;
+  await allowed(decPath(7),{token:a.idToken,method:'PUT',value:decEntry});
+  await denied(decPath(7),{token:b.idToken,method:'PUT',value:decEntry});
+  await denied(decPath(7),{token:a.idToken,method:'PUT',value:{...decEntry,doubleActivity:'stairs'}});
+  await rulesAt(Date.UTC(2026,11,8,9));
+  await denied(decPath(7),{token:a.idToken,method:'PUT',value:decEntry});
+  await denied(decPath(8),{token:a.idToken,method:'PUT',value:decEntry});
+  await allowed(decPath(8),{token:a.idToken,method:'PUT',value:{...decEntry,doubleActivity:'plank'}});
+  await allowed(decPath(8),{token:a.idToken,method:'PUT',value:{rest:true}});
+  await denied(decPath(8),{token:a.idToken,method:'PUT',value:{...decEntry,doubleActivity:'plank'}});
+  await rulesAt(Date.UTC(2026,11,14,9));
+  await allowed(decPath(14),{token:a.idToken,method:'PUT',value:decEntry});
+  await rulesAt(Date.UTC(2026,11,21,9));
+  await denied(decPath(21),{token:a.idToken,method:'PUT',value:decEntry});
+  await denied(decPath(20),{token:a.idToken,method:'PUT',value:decEntry});
+  assert.deepEqual(await allowed('groupChallengeOctober2026',{admin:true}),seed.groupChallengeOctober2026);
+  console.log('PASS: December emulator joining, owner/date guards, unique weekly doubles, week reset, immutable rest, and end cutoff.');
   console.log('PASS: actual Firebase emulator compiles rules and verifies server timestamps, names, owner/date limits, private assignments, atomic claim totals, and October boundary/isolation.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>rulesAt());

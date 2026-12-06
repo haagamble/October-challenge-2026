@@ -60,7 +60,7 @@ function buildRules(source) {
   entries.$date['.write']+=` && (newData.exists() || !${club(entryRoot)}.exists())`;
   entries.$date['.validate']+=` && (!${club(entryRoot)}.exists() || (${qualifies(entryRoot)}))`;
   claim['.validate']+=` && (!${club(claimRoot)}.exists() || (${qualifies(claimRoot)}))`;
-  return result;
+  return require('./build-december-rules.cjs').addDecemberRules(result);
 }
 module.exports = {buildRules};
 if (require.main === module) {

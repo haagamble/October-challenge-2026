@@ -13,23 +13,26 @@ if (previewNow && (!/(Z|[+-]\d{2}:\d{2})$/.test(previewNow) || !Number.isFinite(
 }
 const MONTH_CONFIGS = {
   '2026-10': { name: 'October', year: 2026, month: 9 },
-  '2026-11': { name: 'November', year: 2026, month: 10 }
+  '2026-11': { name: 'November', year: 2026, month: 10 },
+  '2026-12': { name: 'December', year: 2026, month: 11 }
 };
 const currentParts = getChallengeDateParts();
 const currentMonthKey = `${currentParts.year}-${String(currentParts.month).padStart(2, '0')}`;
 const requestedMonth = QUERY_PARAMS.get('month');
 if (requestedMonth && !MONTH_CONFIGS[requestedMonth]) throw new Error('Unsupported challenge month.');
-const MONTH_KEY = requestedMonth || (MONTH_CONFIGS[currentMonthKey] ? currentMonthKey : currentMonthKey < '2026-10' ? '2026-10' : '2026-11');
+const MONTH_KEY = requestedMonth || (MONTH_CONFIGS[currentMonthKey] ? currentMonthKey : currentMonthKey < '2026-10' ? '2026-10' : '2026-12');
 const MONTH_CONFIG = MONTH_CONFIGS[MONTH_KEY];
 const MONTH_NAME = MONTH_CONFIG.name;
 const CHALLENGE_MONTH = MONTH_CONFIG.month;
 const CHALLENGE_YEAR = MONTH_CONFIG.year;
-const DAYS_IN_MONTH = new Date(Date.UTC(CHALLENGE_YEAR, CHALLENGE_MONTH + 1, 0)).getUTCDate();
+const IS_DECEMBER = MONTH_KEY === '2026-12';
+const START_DAY = IS_DECEMBER ? 7 : 1;
+const DAYS_IN_MONTH = IS_DECEMBER ? 20 : new Date(Date.UTC(CHALLENGE_YEAR, CHALLENGE_MONTH + 1, 0)).getUTCDate();
 const CHALLENGE_DATA_PATH = `groupChallenge${MONTH_NAME}${CHALLENGE_YEAR}`;
 const JOIN_OPEN_PATH = `settings${MONTH_NAME}${CHALLENGE_YEAR}/joinOpen`;
 const CHEER_SCHEDULE_PATH = `cheerleaderSchedule${MONTH_NAME}${CHALLENGE_YEAR}`;
 const CHEER_CLAIMS_PATH = `cheerleaderClaims${MONTH_NAME}${CHALLENGE_YEAR}`;
-const DAILY_PERSON_GOAL = 250;
+const DAILY_PERSON_GOAL = IS_DECEMBER ? 300 : 250;
 const TEST_STORAGE_KEY = `${MONTH_NAME.toLowerCase()}-${CHALLENGE_YEAR}-group-challenge-test-data`;
 const TEST_IDENTITY_STORAGE_KEY = `${MONTH_NAME.toLowerCase()}-${CHALLENGE_YEAR}-group-challenge-test-player`;
 const AUTH_STORAGE_KEY = `october-2026-group-challenge-firebase-auth:${DB_URL}`;
@@ -124,8 +127,8 @@ function setupChallengeNavigation() {
 
 function setupMonthView() {
   setupChallengeNavigation();
-  document.getElementById('newCheerOptInLabel').classList.toggle('hidden', MONTH_KEY === '2026-10');
-  document.getElementById('newCheerOptInNote').classList.toggle('hidden', MONTH_KEY === '2026-10');
+  document.getElementById('newCheerOptInLabel').classList.toggle('hidden', MONTH_KEY !== '2026-11');
+  document.getElementById('newCheerOptInNote').classList.toggle('hidden', MONTH_KEY !== '2026-11');
   const title = `${MONTH_NAME} ${CHALLENGE_YEAR} Group Challenge`;
   document.title = title;
   document.querySelector('h1').textContent = title;
@@ -141,6 +144,11 @@ function setupMonthView() {
     : TEST_MODE ? 'Local preview: changes stay in this browser. No Firebase access.' : '';
   if (TEST_MODE) {
     document.getElementById('previewClock').textContent = `Pacific date: ${actualTodayKey()}${previewNow ? ' (simulated)' : ''}`;
+  }
+  if (IS_DECEMBER) {
+    setupDecemberView();
+    document.getElementById('monthViewNotice').textContent = `December 7-20, Pacific time. ${isBeforeChallenge() ? 'Returning participants can join now; logging opens December 7.' : !isInChallengeMonth() ? 'Completed challenge - read-only history.' : TEST_MODE ? 'Local preview: changes stay in this browser.' : 'Two rest days each week. Choose your own weekly doubles.'}`;
+    return;
   }
   // Keep explanatory month names and end dates consistent with the selected month.
   if (MONTH_KEY !== '2026-10') {
@@ -379,6 +387,7 @@ function monthlyNameKey(name) {
 }
 
 async function fetchMonthlyPrivate() {
+  if (IS_DECEMBER) { cheerSchedule={}; cheerClaims={}; teamCheerTotals={}; bonusClubMembers={}; cheerReady=true; return; }
   const uid = authSession.localId;
   const [own, status, bonuses, club] = await Promise.all([
     firebaseRequest(`cheerleaderPrivateNovember2026/users/${uid}`),
@@ -409,12 +418,13 @@ async function fetchLiveMonth() {
   const uid = authSession.localId;
   const [roster, setting, previous] = await Promise.all([
     firebaseRequest(CHALLENGE_DATA_PATH), firebaseRequest(JOIN_OPEN_PATH),
-    firebaseRequest(`groupChallengeOctober2026/${uid}/name`)
+    firebaseRequest(`${IS_DECEMBER ? 'groupChallengeNovember2026' : 'groupChallengeOctober2026'}/${uid}/name`)
   ]);
   if (![roster,setting,previous].every(response => response.ok)) throw new Error('Could not load the monthly challenge.');
   const serverDate = Date.parse(roster.headers?.get('date') || '');
   if (Number.isFinite(serverDate)) serverTimeOffset = serverDate - Date.now();
-  const [records, open, oldName] = await Promise.all([roster.json(),setting.json(),previous.json()]);
+  let [records, open, oldName] = await Promise.all([roster.json(),setting.json(),previous.json()]);
+  if (IS_DECEMBER && !oldName) { const older=await firebaseRequest(`groupChallengeOctober2026/${uid}/name`); if (!older.ok) throw new Error('Could not load previous membership.'); oldName=await older.json(); }
   participants = [];
   entriesByUid = {};
   for (const [id, record] of Object.entries(records || {})) {
@@ -436,13 +446,13 @@ async function joinLiveMonth(name, cheerOptIn) {
   if (!existing.ok) throw new Error('Could not check your membership.');
   if (await existing.json()) {await fetchLiveMonth(); return;}
   const nameKey = monthlyNameKey(name);
-  const reservation = await firebaseRequest(`namesNovember2026/${encodeURIComponent(nameKey)}`, {
+  const reservation = await firebaseRequest(`names${MONTH_NAME}${CHALLENGE_YEAR}/${encodeURIComponent(nameKey)}`, {
     method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(uid)
   });
   if (!reservation.ok) throw new Error('That name is already reserved, or joining is closed. Contact the organizer if this is your previous identity.');
   const response = await firebaseRequest(`${CHALLENGE_DATA_PATH}/${uid}`, {
     method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,nameKey,
-      returning:returningMembers.some(member => member.uid === uid),cheerOptIn,joinedAt:{'.sv':'timestamp'}})
+      returning:returningMembers.some(member => member.uid === uid),cheerOptIn:IS_DECEMBER ? false : cheerOptIn,joinedAt:{'.sv':'timestamp'}})
   });
   if (!response.ok) throw new Error('Could not join this month. Please try again.');
   await fetchLiveMonth();
@@ -524,6 +534,7 @@ function sanitizeEntries(entries) {
       values[activityId] = normalizeActivityAmount(activity, rawValue);
     });
     clean[dateKey] = entry.rest === true ? { rest: true, selected: [], values: {} } : { selected, values };
+    if (IS_DECEMBER && !entry.rest && selected.includes(entry.doubleActivity)) clean[dateKey].doubleActivity = entry.doubleActivity;
     if (!entry.rest && selected.includes('pullups') && ['full', 'modified'].includes(entry.pullupType)) {
       clean[dateKey].pullupType = entry.pullupType;
     }
@@ -536,7 +547,7 @@ async function saveOwnedRecord(dateKey = actualTodayKey()) {
   if (!ownedUid) return;
   if (MONTH_KEY !== '2026-10' && !participants.some(member => member.uid === ownedUid)) throw new Error('Join this month before saving.');
   const earlyOptIn = MONTH_KEY !== '2026-10' && isBeforeChallenge() &&
-    participants.some(member => member.uid === ownedUid && member.returning === true && member.startDate === challengeKey(1));
+    participants.some(member => member.uid === ownedUid && member.returning === true && member.startDate === challengeKey(START_DAY));
   if (!isInChallengeMonth() && !earlyOptIn) throw new Error('This month is read-only.');
 
   if (TEST_MODE) {
@@ -544,6 +555,12 @@ async function saveOwnedRecord(dateKey = actualTodayKey()) {
     return;
   }
 
+  if (IS_DECEMBER) {
+    const entry=entriesByUid[ownedUid]?.[dateKey];
+    const response=await firebaseRequest(`${CHALLENGE_DATA_PATH}/${ownedUid}/entries/${dateKey}`, {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(!entry?null:entry.rest?{rest:true}:entry)});
+    if (!response.ok) throw new Error('Could not save December entry. Only today is editable.');
+    return;
+  }
   if (MONTH_KEY !== '2026-10') {
     const date = dateKey;
     const entry = entriesByUid[ownedUid]?.[date] || {selected:[],values:{}};
@@ -591,7 +608,7 @@ function renderMonthJoin() {
   const joined = participants.some(item => item.uid === ownedUid);
   box.classList.toggle('hidden', MONTH_KEY === '2026-10' || !member || joined);
   if (!member || joined) return;
-  const start = isBeforeChallenge() ? challengeKey(1) : actualTodayKey();
+  const start = isBeforeChallenge() ? challengeKey(START_DAY) : actualTodayKey();
   document.getElementById('monthJoinMessage').textContent =
     `Welcome back, ${member.name}. Joining starts your participation on ${start}, including your scoring days in the group goal. Weekly rest rules apply.`;
   const button = document.getElementById('monthJoinButton');
@@ -620,8 +637,8 @@ async function joinReturningMonth() {
     return;
   }
   const record = { uid: member.uid, name: member.name, returning: true,
-    cheerOptIn: document.getElementById('returningCheerOptIn')?.checked !== false,
-    startDate: isBeforeChallenge() ? challengeKey(1) : actualTodayKey(),
+    cheerOptIn: !IS_DECEMBER && document.getElementById('returningCheerOptIn')?.checked !== false,
+    startDate: isBeforeChallenge() ? challengeKey(START_DAY) : actualTodayKey(),
     joinedAt: new Date(previewNow || Date.now()).toISOString() };
   participants.push(record);
   participants.sort((a, b) => a.name.localeCompare(b.name));
@@ -681,7 +698,7 @@ async function joinChallenge() {
   const uid = TEST_MODE ? `test-${Date.now()}` : authSession.localId;
   participants.push({ uid, name, ...(MONTH_KEY !== '2026-10' ? {
     joinedAt: new Date(previewNow || Date.now()).toISOString(),
-    cheerOptIn: document.getElementById('newCheerOptIn')?.checked !== false
+    cheerOptIn: !IS_DECEMBER && document.getElementById('newCheerOptIn')?.checked !== false
   } : {}) });
   participants.sort((a, b) => a.name.localeCompare(b.name));
   entriesByUid[uid] = {};
@@ -911,7 +928,7 @@ function renderGoalMeta() {
   const daysElapsed = isBeforeChallenge() ? 0 : getDaysElapsed();
   const parts = getChallengeDateParts();
   const actualToday = dateFromChallengeParts(parts.year, parts.month, parts.day);
-  const completedDays = Math.max(0, Math.min(DAYS_IN_MONTH, Math.floor((actualToday - getChallengeStartDate()) / ONE_DAY_MS)));
+  const completedDays = IS_DECEMBER ? Math.max(6, Math.min(20, Number(todayKeyForPace().slice(-2))-1)) : Math.max(0, Math.min(DAYS_IN_MONTH, Math.floor((actualToday - getChallengeStartDate()) / ONE_DAY_MS)));
   const todayKey = formatDateKey(actualToday);
   const yesterdayTotal = computeMonthTotalBeforeDate(todayKey);
   const yesterdayPaceTarget = computeTeamGoalThroughDay(completedDays);
@@ -974,7 +991,7 @@ function computeTeamDailyStats() {
   const actualTodayKey = formatDateKey(dateFromChallengeParts(parts.year, parts.month, parts.day));
   const rows = [];
   let previousGoal = 0;
-  for (let day = 1; day <= getDaysElapsed(); day++) {
+  for (let day = START_DAY; day <= getDaysElapsed(); day++) {
     const date = dateFromChallengeParts(CHALLENGE_YEAR, CHALLENGE_MONTH + 1, day);
     const dateKey = formatDateKey(date);
     const cumulativeGoal = computeTeamGoalThroughDay(day);
@@ -1011,7 +1028,7 @@ function renderTeamStats() {
       ${best ? `<p>Best team total: <b>${formatNumber(best.points)} points</b> on ${formatDate(best.date)}.</p>` : ''}
     </div>
     <p class="team-stats-note">Each day stands on its own: we can meet that day's goal even while catching up for the month. Today's results are still in progress and are excluded from the summary above.</p>
-    <p class="team-stats-note">The daily goal is 250 points per participant on scoring days. Each eligible full week includes one rest day with no goal. Additional missed days still count toward the goal. Total people participating includes people who logged activity points, rested, or missed logging. Joined, not started counts members of the current roster who had not begun by that date. Cheerleader bonuses alone do not count as logging activity points. Team totals can grow as more people start.</p>
+    <p class="team-stats-note">The daily goal is ${DAILY_PERSON_GOAL} points per participant on scoring days. Each eligible full week includes ${IS_DECEMBER ? 'two rest days' : 'one rest day'} with no goal. Additional missed days still count toward the goal. Total people participating includes people who logged activity points, rested, or missed logging. Joined, not started counts members of the current roster who had not begun by that date. Cheerleader bonuses alone do not count as logging activity points. Team totals can grow as more people start.</p>
     ${rows.length ? rows.slice().reverse().map(row => `
       <section class="team-stats-day ${row.met ? 'goal-met' : ''}">
         <h3>${formatDate(row.date)}${row.isToday ? ' · Today, in progress' : ''}</h3>
@@ -1031,6 +1048,7 @@ function renderTeamStats() {
 }
 
 function renderRestSchedule() {
+  if (IS_DECEMBER) return renderDecemberRest();
   const day = getCurrentDate().getUTCDate();
   const week = getRestWeek(ownedUid, day);
   const status = document.getElementById('restStatus');
@@ -1087,9 +1105,13 @@ function renderDailyActivities() {
     : isRestDay(ownedUid, dateKey)
     ? 'Today is your rest day. No challenge points or goal contribution today.'
     : 'Choose 3 activities on scoring days. Aim for 250 points. Max 400. Days follow Pacific time.';
-  els.doubleDayBadge.textContent = `2x today: ${getActivity(doubleId).name}`;
+  els.doubleDayBadge.textContent = doubleId ? `2x today: ${getActivity(doubleId).name}` : 'Choose one double; each activity once per week';
   els.doubleDayBadge.classList.remove('hidden');
   els.activityGrid.replaceChildren();
+  if (IS_DECEMBER) {
+    document.getElementById('dailyHint').textContent = isBeforeChallenge() ? 'Starts December 7, Pacific time.' : isRestDay(ownedUid, dateKey) ? 'Today is Rest: no activity points or goal contribution.' : !isInChallengeMonth() ? 'December challenge complete. Read-only history.' : 'Choose up to 3 activities. Aim for 300 points; max 400. Double one activity, once per activity per week.';
+    renderDecemberDoublePicker(currentEntry, canLog);
+  }
 
   ACTIVITY_DEFS.forEach((activity) => {
     const selected = currentEntry.selected?.includes(activity.id) || false;
@@ -1219,6 +1241,7 @@ function toggleActivity(activityId) {
     entry.selected.splice(selectedIndex, 1);
     delete entry.values[activityId];
     if (activityId === 'pullups') delete entry.pullupType;
+    if (IS_DECEMBER && entry.doubleActivity === activityId) delete entry.doubleActivity;
   } else {
     if (entry.selected.length >= 3) {
       showToast('Choose 3 activities max for the day.');
@@ -1369,7 +1392,7 @@ function renderDailyHistory() {
     els.historyDays.textContent = 'Your daily history will appear when the challenge starts.';
     return;
   }
-  for (let day = lastDay; day >= 1; day -= 1) {
+  for (let day = lastDay; day >= START_DAY; day -= 1) {
     const date = dateFromChallengeParts(CHALLENGE_YEAR, CHALLENGE_MONTH + 1, day);
     const dateKey = formatDateKey(date);
     const entry = getPlayerEntry(ownedUid, dateKey);
@@ -1486,10 +1509,11 @@ function computePlayerTotalsForDate(uid, dateKey) {
 }
 
 function computeRawPlayerPoints(uid, dateKey) {
+  if (IS_DECEMBER && !isChallengeDateKey(dateKey)) return 0;
   const entry = getPlayerEntry(uid, dateKey);
   if (entry?.rest || !entry?.selected) return 0;
 
-  const doubleActivityId = getDoubleActivityId(new Date(`${dateKey}T00:00:00Z`));
+  const doubleActivityId = getDoubleActivityId(new Date(`${dateKey}T00:00:00Z`), uid);
   return entry.selected.reduce((total, activityId) => {
     const activity = getActivity(activityId);
     if (!activity) return total;
@@ -1533,7 +1557,7 @@ function computePlayerDailyAverage(uid) {
 
 function computePlayerParticipationDays(uid, todayKey) {
   let days = 0;
-  for (let day = 1; day <= DAYS_IN_MONTH; day++) {
+  for (let day = START_DAY; day <= DAYS_IN_MONTH; day++) {
     const key = challengeKey(day);
     if (key > todayKey) break;
     if (isRestDay(uid, key) || computePlayerTotalsForDate(uid, key) > 0) days++;
@@ -1562,18 +1586,19 @@ function getParticipationStartDay(uid) {
   if (MONTH_KEY !== '2026-10' && member?.returning === true && Number.isFinite(member.joinedAt)) {
     const joined = getChallengeDateParts(new Date(member.joinedAt));
     const key = formatDateKey(dateFromChallengeParts(joined.year,joined.month,joined.day));
-    return key < challengeKey(1) ? 1 : Number(key.slice(-2));
+    return key < challengeKey(START_DAY) ? START_DAY : Number(key.slice(-2));
   }
   const first = Object.keys(entriesByUid[uid] || {}).sort().find(key => {
     if (!isChallengeDateKey(key) || key > today) return false;
     const day = Number(key.slice(-2));
     return computeRawPlayerPoints(uid, key) > 0 ||
-      ([1, 8, 15, 22].includes(day) && getPlayerEntry(uid, key)?.rest === true);
+      ((IS_DECEMBER ? [7,14] : [1, 8, 15, 22]).includes(day) && getPlayerEntry(uid, key)?.rest === true);
   });
   return first ? Number(first.slice(-2)) : null;
 }
 
 function getRestWeek(uid, day) {
+  if (IS_DECEMBER) return decemberRestWeek(uid, day);
   const start = Math.floor((day - 1) / 7) * 7 + 1;
   const end = start + 6;
   const first = getParticipationStartDay(uid);
@@ -1597,12 +1622,23 @@ function getRestWeek(uid, day) {
 }
 
 function isRestDay(uid, dateKey) {
+  if (IS_DECEMBER) return isChallengeDateKey(dateKey) && decemberRestWeek(uid, Number(dateKey.slice(-2))).restDays.includes(Number(dateKey.slice(-2)));
   if (!uid || !isChallengeDateKey(dateKey)) return false;
   const day = Number(dateKey.slice(-2));
   return getRestWeek(uid, day).restDay === day;
 }
 
 function canChooseRestToday() {
+  if (IS_DECEMBER) {
+    const day = getCurrentDate().getUTCDate();
+    const week = decemberRestWeek(ownedUid, day);
+    const canStart = getParticipationStartDay(ownedUid) === null && [7, 14].includes(day);
+    return !!ownedUid && participants.some(p => p.uid === ownedUid) &&
+      isInChallengeMonth() && !pendingOwnedSaves && (week.eligible || canStart) &&
+      !getPlayerEntry(ownedUid, challengeKey(day))?.rest &&
+      week.restDays.filter(d => d < day).length < 2 &&
+      computeRawPlayerPoints(ownedUid, challengeKey(day)) === 0;
+  }
   if (!ownedUid || !isInChallengeMonth() || pendingOwnedSaves) return false;
   if (MONTH_KEY !== '2026-10' && !participants.some(member => member.uid === ownedUid)) return false;
   const day = getCurrentDate().getUTCDate();
@@ -1618,6 +1654,7 @@ function chooseRestToday() {
 }
 
 function computeTeamGoalThroughDay(lastDay) {
+  if (IS_DECEMBER) return decemberGoal(lastDay);
   if (isBeforeChallenge()) return 0;
   return participants.reduce((total, participant) => {
     const first = getParticipationStartDay(participant.uid);
@@ -1671,6 +1708,7 @@ function getParticipantName(uid) {
 }
 
 function getCurrentDate() {
+  if (IS_DECEMBER) return new Date(`${actualTodayKey() < challengeKey(7) ? challengeKey(7) : actualTodayKey() > challengeKey(20) ? challengeKey(20) : actualTodayKey()}T00:00:00Z`);
   const parts = getChallengeDateParts();
   const challengeMonth = CHALLENGE_MONTH + 1;
   if (parts.year < CHALLENGE_YEAR || (parts.year === CHALLENGE_YEAR && parts.month < challengeMonth)) {
@@ -1683,16 +1721,19 @@ function getCurrentDate() {
 }
 
 function getChallengeStartDate() {
+  if (IS_DECEMBER) return dateFromChallengeParts(2026, 12, 7);
   return dateFromChallengeParts(CHALLENGE_YEAR, CHALLENGE_MONTH + 1, 1);
 }
 
 function isBeforeChallenge() {
+  if (IS_DECEMBER) return actualTodayKey() < challengeKey(7);
   const parts = getChallengeDateParts();
   const challengeMonth = CHALLENGE_MONTH + 1;
   return parts.year < CHALLENGE_YEAR || (parts.year === CHALLENGE_YEAR && parts.month < challengeMonth);
 }
 
 function isInChallengeMonth() {
+  if (IS_DECEMBER) return actualTodayKey() >= challengeKey(7) && actualTodayKey() <= challengeKey(20);
   const parts = getChallengeDateParts();
   return parts.year === CHALLENGE_YEAR && parts.month === CHALLENGE_MONTH + 1;
 }
@@ -1704,6 +1745,7 @@ function canLogToday() {
 }
 
 function getDaysElapsed() {
+  if (IS_DECEMBER) return getCurrentDate().getUTCDate();
   const parts = getChallengeDateParts();
   const challengeMonth = CHALLENGE_MONTH + 1;
   if (parts.year < CHALLENGE_YEAR || (parts.year === CHALLENGE_YEAR && parts.month < challengeMonth)) return 1;
@@ -1729,10 +1771,11 @@ function formatDateKey(date) {
 
 function isChallengeDateKey(dateKey) {
   return typeof dateKey === 'string' && dateKey.startsWith(`${MONTH_KEY}-`) &&
-    /^\d{4}-\d{2}-\d{2}$/.test(dateKey) && Number(dateKey.slice(-2)) >= 1 && Number(dateKey.slice(-2)) <= DAYS_IN_MONTH;
+    /^\d{4}-\d{2}-\d{2}$/.test(dateKey) && Number(dateKey.slice(-2)) >= START_DAY && Number(dateKey.slice(-2)) <= DAYS_IN_MONTH;
 }
 
-function getDoubleActivityId(date) {
+function getDoubleActivityId(date, uid = ownedUid) {
+  if (IS_DECEMBER) return decemberDouble(uid, formatDateKey(date));
   const dayNumber = date.getUTCDate();
   return DOUBLE_ACTIVITY_SCHEDULE[dayNumber - 1] || ACTIVITY_DEFS[(dayNumber - 1) % ACTIVITY_DEFS.length].id;
 }
@@ -1878,4 +1921,90 @@ function registerServiceWorker() {
   }
 }
 
+
+// December is deliberately isolated from the historical monthly rules.
+function todayKeyForPace() { return actualTodayKey() > challengeKey(20) ? challengeKey(21) : actualTodayKey(); }
+function decemberRestWeek(uid, day) {
+  const start = day < 14 ? 7 : 14, end = start+6;
+  const first = getParticipationStartDay(uid);
+  const eligible = first !== null && first <= start;
+  const restDays=[];
+  if (eligible) {
+    for (let d=start; d<=end && restDays.length<2; d++) {
+      const key=challengeKey(d);
+      if (key<=actualTodayKey() && (getPlayerEntry(uid,key)?.rest || (key<actualTodayKey() && computeRawPlayerPoints(uid,key)===0))) restDays.push(d);
+    }
+    for (let d=end; restDays.length<2; d--) if (!restDays.includes(d)) restDays.push(d);
+  }
+  return {start,end,eligible,restDays:restDays.sort((a,b)=>a-b),restDay:restDays.includes(day)?day:null};
+}
+function decemberGoal(lastDay) {
+  if (isBeforeChallenge()) return 0;
+  return participants.reduce((total,p)=>{
+    const first=getParticipationStartDay(p.uid), last=Math.min(20,lastDay);
+    if (first===null || last<first) return total;
+    let days=last-first+1;
+    for (const start of [7,14]) days-=decemberRestWeek(p.uid,start).restDays.filter(d=>d>=first && d<=last).length;
+    return total+days*300;
+  },0);
+}
+function decemberDouble(uid,key) {
+  const entry=getPlayerEntry(uid,key), id=entry?.doubleActivity;
+  if (!isChallengeDateKey(key) || entry?.rest || !entry?.selected?.includes(id) || !getActivity(id)) return null;
+  const day=Number(key.slice(-2)), start=day<14?7:14;
+  // The earliest saved choice wins even if malformed data contains a duplicate.
+  for(let d=start;d<day;d++) {
+    const prior=getPlayerEntry(uid,challengeKey(d));
+    if (!prior?.rest && prior?.doubleActivity===id && prior.selected?.includes(id)) return null;
+  }
+  return id;
+}
+function renderDecemberRest() {
+  const day=getCurrentDate().getUTCDate(), week=decemberRestWeek(ownedUid,day);
+  const button=document.getElementById('restButton');
+  button.disabled=!canChooseRestToday(); button.onclick=chooseRestToday;
+  button.textContent=isRestDay(ownedUid,challengeKey(day))?'Today is Rest':'Rest today';
+  document.getElementById('restStatus').textContent=!isInChallengeMonth()
+    ? isBeforeChallenge()?'Starts December 7, Pacific time.':'December challenge complete.'
+    : week.eligible ? 'Two rest days this week. Completed zero-point days use your allowance automatically; unused rest is reserved at week end. Extra missed days still count toward the goal.'
+    : 'Two rest days apply to full weeks. Start with points, or Rest on December 7 or 14. Partial starting weeks have no rest allowance.';
+  document.getElementById('weekScheduleTitle').textContent=`Choose your doubles: December ${week.start}-${week.end}`;
+  const list=document.getElementById('weekSchedule'); list.replaceChildren();
+  for(let d=week.start;d<=week.end;d++) {
+    const item=document.createElement('li'), id=decemberDouble(ownedUid,challengeKey(d));
+    item.textContent=`Dec ${d}: ${week.restDays.includes(d)?'Rest':id?getActivity(id).name+' - 2x':'Choose one activity; each activity once this week'}`;
+    list.appendChild(item);
+  }
+}
+function renderDecemberDoublePicker(entry,canLog) {
+  const label=document.createElement('label'); label.className='december-double-picker'; label.textContent='Double points activity: ';
+  const select=document.createElement('select'); select.setAttribute('aria-label','Double points activity');
+  const none=document.createElement('option'); none.value=''; none.textContent='No double selected'; select.appendChild(none);
+  const key=formatDateKey(getCurrentDate());
+  for(const id of entry.selected || []) {
+    const option=document.createElement('option'); option.value=id; option.textContent=getActivity(id).name;
+    const start=getCurrentDate().getUTCDate()<14?7:14;
+    option.disabled=Array.from({length:7},(_,i)=>challengeKey(start+i)).some(k=>k!==key && decemberDouble(ownedUid,k)===id);
+    if(option.disabled) option.textContent+=' (used this week)';
+    select.appendChild(option);
+  }
+  select.value=entry.doubleActivity || ''; select.disabled=!canLog;
+  select.addEventListener('change',()=>{
+    if(!canLogToday()) return;
+    const next={...entry}; if(select.value) next.doubleActivity=select.value; else delete next.doubleActivity;
+    setOwnedEntry(key,next);
+  });
+  label.appendChild(select); els.activityGrid.appendChild(label);
+}
+
+function setupDecemberView() {
+  document.getElementById('returningCheerOptIn').closest('label').classList.add('hidden');
+  document.getElementById('returningCheerOptIn').closest('label').nextElementSibling.classList.add('hidden');
+  const help=document.getElementById('helpDialog');
+  // Replace only December's help, preserving the established help for historical months.
+  for(const node of help.querySelectorAll('h3, p')) node.classList.add('hidden');
+  const rules=document.createElement('p');
+  rules.textContent='December 7-20, Pacific time. Choose up to three activities per day using the existing activity caps (100 base points each); max 400 daily. Double one selected activity each activity day. Each activity can be doubled once December 7-13, then once again December 14-20. Two rest days per full week; completed zero-point days use your allowance automatically, with unused rest reserved for the last days of the week. No carryover; extra missed days count toward the goal. The goal is 300 per scoring day, or 3,000 per full-challenge participant. Returning participants must join December; their goal starts on joining (December 7 for early joins). New participants start with their first points, or Rest on December 7 or 14. Partial starting weeks have no rest allowance. No assigned cheerleaders or cheerleader bonuses. Other is capped at 100 base points; count each exercise only once, in one category. Wall/knee pushups and crunches count. Modified pullups earn 2 points per rep. Running and walking share one cap. One bird dog rep is a right-left pair.';
+  document.getElementById('helpContent').appendChild(rules);
+}
 init();
