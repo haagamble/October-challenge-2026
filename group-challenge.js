@@ -1983,6 +1983,9 @@ function decemberDouble(uid,key) {
 }
 function renderDecemberRest() {
   const day=getCurrentDate().getUTCDate(), week=decemberRestWeek(ownedUid,day);
+  const choseRest = getPlayerEntry(ownedUid, challengeKey(day))?.rest === true;
+  document.getElementById('festiveRestMessage').classList.toggle('hidden',
+    !isInChallengeMonth() || !choseRest || !isRestDay(ownedUid, challengeKey(day)) || pendingOwnedSaves > 0);
   const button=document.getElementById('restButton');
   button.disabled=!canChooseRestToday(); button.onclick=chooseRestToday;
   button.textContent=isRestDay(ownedUid,challengeKey(day))?'Today is Rest':'Rest today';
