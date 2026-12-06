@@ -130,6 +130,8 @@ function setupChallengeNavigation() {
 function setupMonthView() {
   setupChallengeNavigation();
   document.getElementById('decemberLights').classList.toggle('hidden', !IS_DECEMBER);
+  document.getElementById('clubSantaHat').classList.toggle('hidden', !IS_DECEMBER);
+  document.getElementById('goalCelebrationTitle').textContent = IS_DECEMBER ? 'We sleighed it!' : 'Congratulations, team! \u{1F389}';
   document.getElementById('siteHeader').classList.toggle('festive-header', IS_DECEMBER);
   document.getElementById('newCheerOptInLabel').classList.toggle('hidden', MONTH_KEY !== '2026-11');
   document.getElementById('newCheerOptInNote').classList.toggle('hidden', MONTH_KEY !== '2026-11');
@@ -1329,14 +1331,18 @@ function celebrateGoalReached() {
   goalCelebratedThisVisit = true;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  const colors = ['#23674f', '#e77c50', '#e5b943', '#4f8da8', '#ca5360'];
+  const colors = IS_DECEMBER
+    ? ['#c84043', '#28734e', '#e5b943', '#dbe9f0']
+    : ['#23674f', '#e77c50', '#e5b943', '#4f8da8', '#ca5360'];
   const burst = document.createElement('div');
   burst.className = 'confetti-burst';
   burst.setAttribute('aria-hidden', 'true');
 
   for (let index = 0; index < 48; index += 1) {
     const piece = document.createElement('span');
-    piece.className = 'confetti-piece';
+    const festiveSymbol = IS_DECEMBER && index % 6 === 0 ? '\u2605' : IS_DECEMBER && index % 6 === 3 ? '\u2744' : '';
+    piece.className = festiveSymbol ? 'confetti-piece confetti-symbol' : 'confetti-piece';
+    if (festiveSymbol) piece.textContent = festiveSymbol;
     piece.style.left = `${Math.random() * 100}%`;
     piece.style.setProperty('--confetti-color', colors[index % colors.length]);
     piece.style.setProperty('--confetti-drift', `${Math.round(Math.random() * 180 - 90)}px`);

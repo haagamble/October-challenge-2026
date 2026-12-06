@@ -996,3 +996,14 @@ body:has(.history-dialog[open]) {
 .festive-lights span:nth-child(n + 4):nth-child(-n + 9) { margin-top: 15px; }
 
 .site-header.festive-header { border-bottom: none; }
+
+.santa-hat { display: inline-block; vertical-align: middle; margin: -7px 5px 0 0; transform: rotate(-12deg); }
+.confetti-piece.confetti-symbol {
+  width: 18px;
+  height: 18px;
+  background: none;
+  color: var(--confetti-color);
+  font-size: 18px;
+  line-height: 1;
+  text-shadow: 0 0 1px #697b86;
+}
