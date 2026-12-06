@@ -994,3 +994,5 @@ body:has(.history-dialog[open]) {
 .festive-lights span:nth-child(2), .festive-lights span:nth-child(11) { margin-top: 9px; }
 .festive-lights span:nth-child(3), .festive-lights span:nth-child(10) { margin-top: 12px; }
 .festive-lights span:nth-child(n + 4):nth-child(-n + 9) { margin-top: 15px; }
+
+.site-header.festive-header { border-bottom: none; }

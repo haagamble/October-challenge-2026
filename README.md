@@ -28,7 +28,7 @@ copied from previous months. October and November rules and data stay unchanged.
 2. In Firebase Data, set only `settingsDecember2026/joinOpen` to boolean `true`.
    Do not replace the database root or modify October/November records.
 3. Publish the updated app assets, including `index.html`, `group-challenge.js`,
-   `cheerleader.js`, `group-challenge.css`, and `service-worker.js`. Version 35
+   `cheerleader.js`, `group-challenge.css`, and `service-worker.js`. Version 36
    lets existing installations detect the update without reinstalling.
    No December cheerleader workflow needs to run.
 
