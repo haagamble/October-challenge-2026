@@ -2,17 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="app-version" content="36">
+  <meta name="app-version" content="38">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#245f49">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Group Fit">
   <title>October 2026 Group Challenge</title>
-  <link rel="manifest" href="manifest.webmanifest?v=oct2026-36">
+  <link rel="manifest" href="manifest.webmanifest?v=oct2026-38">
   <link rel="icon" href="icons/icon-32.png?v=purple1" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=purple1">
-  <link rel="stylesheet" href="group-challenge.css?v=oct2026-36">
+  <link rel="stylesheet" href="group-challenge.css?v=oct2026-38">
 </head>
 <body>
   <div class="app-shell">
@@ -37,6 +37,12 @@
     <section id="goalCelebration" class="goal-celebration hidden" role="status" aria-live="polite">
       <h2>Congratulations, team! &#127881;</h2>
       <p id="goalCelebrationMessage"></p>
+    </section>
+
+    <section id="highlightsCard" class="card panel hidden" aria-labelledby="highlightsHeading">
+      <h2 id="highlightsHeading">Challenge highlights</h2>
+      <p class="card-note">Look back at what we achieved together.</p>
+      <button id="highlightsButton" class="btn primary" type="button" aria-haspopup="dialog">View highlights</button>
     </section>
 
     <section id="nextChallengeCard" class="card panel hidden">
@@ -266,6 +272,14 @@
     </div>
   </dialog>
 
+  <dialog id="highlightsDialog" class="history-dialog" aria-labelledby="highlightsTitle">
+    <div class="history-header">
+      <h2 id="highlightsTitle">Challenge highlights</h2>
+      <button id="closeHighlightsButton" class="btn primary" type="button" autofocus>Close highlights &#10005;</button>
+    </div>
+    <div id="highlightsContent" class="history-days" tabindex="0" role="region" aria-label="Completed challenge highlights"></div>
+  </dialog>
+
   <dialog id="historyDialog" class="history-dialog" aria-labelledby="historyTitle">
     <div class="history-header">
       <h2 id="historyTitle">Your daily history</h2>
@@ -284,8 +298,8 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="firebase-config.js?v=oct2026-36"></script>
-  <script src="cheerleader.js?v=oct2026-36"></script>
-  <script src="group-challenge.js?v=oct2026-36"></script>
+  <script src="firebase-config.js?v=oct2026-38"></script>
+  <script src="cheerleader.js?v=oct2026-38"></script>
+  <script src="group-challenge.js?v=oct2026-38"></script>
 </body>
 </html>

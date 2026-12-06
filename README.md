@@ -28,7 +28,7 @@ copied from previous months. October and November rules and data stay unchanged.
 2. In Firebase Data, set only `settingsDecember2026/joinOpen` to boolean `true`.
    Do not replace the database root or modify October/November records.
 3. Publish the updated app assets, including `index.html`, `group-challenge.js`,
-   `cheerleader.js`, `group-challenge.css`, and `service-worker.js`. Version 36
+   `cheerleader.js`, `group-challenge.css`, and `service-worker.js`. Version 38
    lets existing installations detect the update without reinstalling.
    No December cheerleader workflow needs to run.
 
@@ -44,6 +44,19 @@ The 400 Club counts activity points plus a claimed cheerleader bonus. For exampl
 November shares only a verified club-qualification flag, not private assignments
 or Pass decisions. Entry edits and bonus undo remove qualification atomically.
 See SETUP-NOVEMBER.md for the rules-first update and completed-day update steps.
+
+## Completed challenge highlights
+
+Completed challenges have a View highlights button below the congratulations
+area. It opens a dialog with the final team score versus goal, percentage achieved,
+number of people who took part, highest activity scorer, full-challenge
+participation count (including valid rest days), biggest 400 Club day, most and
+least popular activities by points, and highest-scoring team day. All ties are
+shown; unused activities are eligible for least popular with zero points.
+Activity and scorer totals include doubles and exclude cheerleader bonuses so
+November comparisons do not depend on private assignments. Team-day totals and
+400 Club qualification retain their original bonus rules. No historical records
+are changed. Run `node verify-highlights.cjs` to check the calculations and dialog.
 
 ## Monthly challenges and safe local testing
 

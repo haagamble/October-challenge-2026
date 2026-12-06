@@ -259,6 +259,15 @@ function cacheElements() {
 }
 
 function bindEvents() {
+  document.getElementById('highlightsButton').addEventListener('click', () => {
+    if (!isCompletedChallenge() || loadState !== 'ready') return;
+    renderHighlights();
+    document.getElementById('highlightsDialog').showModal();
+    document.getElementById('highlightsContent').scrollTop = 0;
+  });
+  document.getElementById('closeHighlightsButton').addEventListener('click', () => {
+    document.getElementById('highlightsDialog').close();
+  });
   els.teamStatsButton.addEventListener('click', () => {
     renderTeamStats();
     els.teamStatsDialog.showModal();
@@ -793,6 +802,7 @@ function refreshAll() {
 }
 
 function render() {
+  renderHighlights();
   renderCheerleader();
   renderNames();
   renderGoalMeta();
@@ -2063,5 +2073,103 @@ function setupDecemberView() {
     }
     if (title === 'How do I earn points?' && targets) content.appendChild(targets);
   }
+}
+function isCompletedChallenge() {
+  return actualTodayKey() > challengeKey(DAYS_IN_MONTH);
+}
+
+function computeChallengeHighlights() {
+  const days = Array.from({length: DAYS_IN_MONTH - START_DAY + 1}, (_, i) => START_DAY + i);
+  const activityTotals = ACTIVITY_DEFS.map(activity => ({id: activity.id, name: activity.name, points: 0}));
+  const scores = participants.map(person => ({name: person.name, points: 0}));
+  const clubDays = [], teamDays = [];
+  for (const day of days) {
+    const key = challengeKey(day);
+    let clubCount = 0;
+    participants.forEach((person, index) => {
+      scores[index].points += computePlayerTotalsForDate(person.uid, key);
+      if (is400ClubMember(person.uid, key)) clubCount++;
+      if (isRestDay(person.uid, key)) return;
+      const entry = getPlayerEntry(person.uid, key);
+      if (!entry || entry.rest) return;
+      const doubleId = getDoubleActivityId(new Date(`${key}T00:00:00Z`), person.uid);
+      for (const activity of activityTotals) {
+        if (!entry.selected?.includes(activity.id)) continue;
+        const definition = getActivity(activity.id);
+        const amount = normalizeActivityAmount(definition, entry.values?.[activity.id]);
+        activity.points += computeActivityBasePoints(definition, amount, entry) * (activity.id === doubleId ? 2 : 1);
+      }
+    });
+    clubDays.push({key, count: clubCount});
+    teamDays.push({key, points: computeTeamTotalForDate(new Date(`${key}T00:00:00Z`))});
+  }
+  const allDays = participants.filter(person =>
+    getParticipationStartDay(person.uid) === START_DAY &&
+    days.every(day => isRestDay(person.uid, challengeKey(day)) || computePlayerTotalsForDate(person.uid, challengeKey(day)) > 0)
+  ).length;
+  const best = (rows, field) => {
+    const value = Math.max(0, ...rows.map(row => row[field]));
+    return value > 0 ? {value, rows: rows.filter(row => row[field] === value)} : {value: 0, rows: []};
+  };
+  const least = Math.min(...activityTotals.map(activity => activity.points));
+  const finalScore = teamDays.reduce((total, day) => total + day.points, 0);
+  const finalGoal = computeTeamGoalThroughDay(DAYS_IN_MONTH);
+  const participantCount = participants.filter((person, index) => scores[index].points > 0 ||
+    days.some(day => getPlayerEntry(person.uid, challengeKey(day))?.rest === true && isRestDay(person.uid, challengeKey(day)))
+  ).length;
+  return {
+    finalScore, finalGoal, participantCount,
+    goalPercent: finalGoal > 0 ? Math.floor(finalScore / finalGoal * 1000) / 10 : null,
+    scorer: best(scores, 'points'), allDays,
+    club: best(clubDays, 'count'), team: best(teamDays, 'points'),
+    popular: best(activityTotals, 'points'),
+    least: {value: least, rows: activityTotals.filter(activity => activity.points === least)},
+    hasActivity: scores.some(score => score.points > 0)
+  };
+}
+
+function renderHighlights() {
+  const card = document.getElementById('highlightsCard');
+  if (!card) return;
+  const visible = isCompletedChallenge() && loadState === 'ready';
+  card.classList.toggle('hidden', !visible);
+  if (!visible) return;
+  const content = document.getElementById('highlightsContent');
+  content.replaceChildren();
+  document.getElementById('highlightsTitle').textContent = `${MONTH_NAME} ${CHALLENGE_YEAR} highlights`;
+  const addParagraph = text => {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = text;
+    content.appendChild(paragraph);
+  };
+  const addHighlight = (title, value) => {
+    const section = document.createElement('section');
+    section.className = 'history-day';
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    const detail = document.createElement('p');
+    detail.textContent = value;
+    section.append(heading, detail);
+    content.appendChild(section);
+  };
+  const highlights = computeChallengeHighlights();
+  const percentage = highlights.goalPercent === null ? 'No goal recorded' : `${formatNumber(highlights.goalPercent)}% of our goal`;
+  addHighlight('Final team score', `${formatNumber(highlights.finalScore)} / ${formatNumber(highlights.finalGoal)} points - ${percentage}`);
+  addHighlight('People who took part', `${formatNumber(highlights.participantCount)} ${highlights.participantCount === 1 ? 'person' : 'people'}`);
+  if (!participants.length) { addParagraph('No participants were recorded for this challenge.'); return; }
+  if (!highlights.hasActivity) { addParagraph('No activity points were recorded for this challenge.'); return; }
+  const names = result => result.rows.map(row => row.name).join(', ');
+  const dates = result => result.rows.map(row => formatDate(new Date(`${row.key}T00:00:00Z`))).join(', ');
+  const rows = [
+    ['Highest scorer', `${names(highlights.scorer)} - ${formatNumber(highlights.scorer.value)} activity points`],
+    ['Participated all days', `${formatNumber(highlights.allDays)} ${highlights.allDays === 1 ? 'person' : 'people'}`],
+    ['Biggest 400 Club day', highlights.club.value ? `${dates(highlights.club)} - ${formatNumber(highlights.club.value)} ${highlights.club.value === 1 ? 'person' : 'people'}` : 'No 400 Club days recorded'],
+    ['Most popular activity', `${names(highlights.popular)} - ${formatNumber(highlights.popular.value)} points`],
+    ['Least popular activity', `${names(highlights.least)} - ${formatNumber(highlights.least.value)} points`],
+    ['Highest-scoring team day', `${dates(highlights.team)} - ${formatNumber(highlights.team.value)} points`]
+  ];
+  for (const [title, value] of rows) addHighlight(title, value);
+  addParagraph('Scorer and activity totals include double points and exclude cheerleader bonuses. Final team and team-day totals include recorded cheerleader bonuses. The 400 Club uses the original challenge rules.');
+  addParagraph('People who took part logged positive activity points or chose a valid rest day. Participated all days means the entire challenge, including valid rest days. Popularity is measured by points; unused activities count as zero. All ties are shown. Dates follow Pacific time.');
 }
 init();
