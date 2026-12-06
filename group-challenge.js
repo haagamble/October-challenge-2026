@@ -1968,13 +1968,15 @@ function renderDecemberRest() {
   button.textContent=isRestDay(ownedUid,challengeKey(day))?'Today is Rest':'Rest today';
   document.getElementById('restStatus').textContent=!isInChallengeMonth()
     ? isBeforeChallenge()?'Starts December 7, Pacific time.':'December challenge complete.'
-    : week.eligible ? `You have ${week.allowance} rest day${week.allowance === 1 ? '' : 's'} this week. Completed zero-point days use your allowance automatically; unused rest is reserved at week end. Extra missed days still count toward the goal.`
+    : week.eligible ? `You have ${week.allowance} rest day${week.allowance === 1 ? '' : 's'} this week. Choose your own rest days. Completed zero-point days use your allowance automatically; any unused rest must be taken at week end. Extra missed days still count toward the goal.`
     : 'Up to two rest days per week, with at least one activity day in a partial starting week. Start with points, or choose Rest if more than one day remains this week.';
   document.getElementById('weekScheduleTitle').textContent=`Choose your doubles: December ${week.start}-${week.end}`;
   const list=document.getElementById('weekSchedule'); list.replaceChildren();
   for(let d=week.start;d<=week.end;d++) {
     const item=document.createElement('li'), id=decemberDouble(ownedUid,challengeKey(d));
-    item.textContent=`Dec ${d}: ${week.restDays.includes(d)?'Rest':id?getActivity(id).name+' - 2x':'Choose one activity; each activity once this week'}`;
+    const key = challengeKey(d);
+    const actualRest = week.restDays.includes(d) && key <= actualTodayKey();
+    item.textContent = `Dec ${d}: ${actualRest ? 'Rest' : id ? getActivity(id).name + ' - 2x' : 'Choose one activity to double, or take Rest'}`;
     list.appendChild(item);
   }
 }
@@ -2002,11 +2004,60 @@ function renderDecemberDoublePicker(entry,canLog) {
 function setupDecemberView() {
   document.getElementById('returningCheerOptIn').closest('label').classList.add('hidden');
   document.getElementById('returningCheerOptIn').closest('label').nextElementSibling.classList.add('hidden');
-  const help=document.getElementById('helpDialog');
-  // Replace only December's help, preserving the established help for historical months.
-  for(const node of help.querySelectorAll('h3, p')) node.classList.add('hidden');
-  const rules=document.createElement('p');
-  rules.textContent='December 7-20, Pacific time. Choose up to three activities per day using the existing activity caps (100 base points each); max 400 daily. Double one selected activity each activity day. Each activity can be doubled once December 7-13, then once again December 14-20. Two rest days per full week; completed zero-point days use your allowance automatically, with unused rest reserved for the last days of the week. No carryover; extra missed days count toward the goal. The goal is 300 per scoring day, or 3,000 per full-challenge participant. Returning participants must join December; their goal starts on joining (December 7 for early joins). New participants start with their first points, or a Rest selection when more than one day remains that week. Partial starting weeks allow up to two rest days, leaving at least one activity day. No assigned cheerleaders or cheerleader bonuses. Other is capped at 100 base points; count each exercise only once, in one category. Wall/knee pushups and crunches count. Modified pullups earn 2 points per rep. Running and walking share one cap. One bird dog rep is a right-left pair.';
-  document.getElementById('helpContent').appendChild(rules);
+  // December gets its own readable FAQ; historical months keep their original FAQ.
+  const content = document.getElementById('helpContent');
+  const targets = document.querySelector('#helpContent .target-list');
+  content.replaceChildren();
+  const sections = [
+    ['When is the challenge?', [
+      'December 7-20, 2026. All challenge days follow Pacific time.',
+      'Week one is December 7-13. Week two is December 14-20.'
+    ]],
+    ['How do I earn points?', [
+      'Choose up to three activities each activity day and enter what you actually did. You can spread your exercise throughout the day.',
+      'Each activity earns up to 100 base points. Your chosen double can earn up to 200 points, making the daily maximum 400.'
+    ]],
+    ['How do double points work?', [
+      'Choose one of your selected activities in the Double points activity menu. Only that activity earns double points that day.',
+      'You can double each activity only once per week. All choices reset on December 14, so you can use the same activities again in week two.',
+      'You can repeat any activity for normal points. Using a double is optional.'
+    ]],
+    ['What is the group goal?', [
+      'The goal is 300 points per activity day per participant. Someone taking part for the full challenge contributes 3,000 points to the group goal: five activity days each week.',
+      'The goal is zero before the challenge opens. Early joins count toward the goal when December 7 begins, Pacific time.'
+    ]],
+    ['How do rest days work?', [
+      'You get two rest days per full week. Tap Rest today when you want to use one. Rest earns zero points and disables activity logging for that day.',
+      "If you already logged points, clear today's activity values before choosing Rest. A saved Rest choice lasts for the day.",
+      'Completed days with zero activity points automatically use your remaining rest allowance after midnight Pacific time. Today stays open for logging. Unused rest is reserved for the last days of the week.',
+      'Extra missed days still count toward the goal. Rest allowances do not carry over to the next week.'
+    ]],
+    ['Can I join late?', [
+      'Yes, while joining is open, through December 20. Days before you start do not count toward your goal.',
+      'Returning participants must tap Join December. Their participation starts on joining, or December 7 if they join early.',
+      'New participants start with their first positive activity points, or a Rest selection when more than one day remains that week.',
+      'A partial starting week allows up to two rest days, leaving at least one activity day. For example, a December 8 starter contributes 2,700 points; a December 12 starter contributes 1,800 points.'
+    ]],
+    ['What counts for each activity?', [
+      'Wall pushups, knee pushups, and full pushups count. Full sit ups and crunches count. Modified pullups earn 2 points per rep, with a 100-point base cap at 50 reps.',
+      'Running and walking share one activity and one cap. One bird dog rep is a right-left pair.',
+      'Other covers unlisted exercise such as swimming or cycling. Award up to 100 base points total per day, using a consistent standard: 100 means doable but challenging for you. It counts as one activity choice and can be your weekly double.',
+      'Count each exercise only once, in one category. For example, weighted squats go under Squats/Lunges or Strength, not both.'
+    ]],
+    ['Are there assigned cheerleaders?', [
+      'No assigned cheerleaders or cheerleader bonuses for December. Encouraging each other is always welcome!'
+    ]]
+  ];
+  for (const [title, paragraphs] of sections) {
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    content.appendChild(heading);
+    for (const text of paragraphs) {
+      const paragraph = document.createElement('p');
+      paragraph.textContent = text;
+      content.appendChild(paragraph);
+    }
+    if (title === 'How do I earn points?' && targets) content.appendChild(targets);
+  }
 }
 init();
