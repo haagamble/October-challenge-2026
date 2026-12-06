@@ -118,7 +118,9 @@ function setupChallengeNavigation() {
     list.appendChild(button);
   }
   const back = document.getElementById('currentChallengeButton');
-  back.classList.toggle('hidden', MONTH_KEY === currentMonthKey);
+  const viewingPastChallenge = MONTH_KEY < currentMonthKey;
+  document.getElementById('pastChallengeNotice').classList.toggle('hidden', !viewingPastChallenge);
+  back.classList.toggle('hidden', !viewingPastChallenge);
   back.addEventListener('click', () => navigateChallenge(null));
   const upcoming = MONTH_KEY === '2026-10' && currentMonthKey === '2026-10';
   document.getElementById('nextChallengeCard').classList.toggle('hidden', !upcoming);

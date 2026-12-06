@@ -2,17 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="app-version" content="33">
+  <meta name="app-version" content="34">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#245f49">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Group Fit">
   <title>October 2026 Group Challenge</title>
-  <link rel="manifest" href="manifest.webmanifest?v=oct2026-33">
+  <link rel="manifest" href="manifest.webmanifest?v=oct2026-34">
   <link rel="icon" href="icons/icon-32.png?v=purple1" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=purple1">
-  <link rel="stylesheet" href="group-challenge.css?v=oct2026-33">
+  <link rel="stylesheet" href="group-challenge.css?v=oct2026-34">
 </head>
 <body>
   <div class="app-shell">
@@ -22,6 +22,11 @@
         <h1>October 2026 Group Challenge</h1>
       </div>
     </header>
+
+    <section id="pastChallengeNotice" class="card panel hidden" aria-label="Past challenge navigation">
+      <p class="card-note">Past challenge &middot; Read-only</p>
+      <button id="currentChallengeButton" class="btn primary hidden" type="button">&larr; Back to current challenge</button>
+    </section>
 
     <section id="goalCelebration" class="goal-celebration hidden" role="status" aria-live="polite">
       <h2>Congratulations, team! &#127881;</h2>
@@ -185,7 +190,6 @@
       </div>
       <button id="pastChallengesButton" class="btn" type="button" aria-expanded="false" aria-controls="pastChallengesList">Past challenges</button>
       <div id="pastChallengesList" class="hidden"></div>
-      <button id="currentChallengeButton" class="btn primary hidden" type="button">Back to current challenge</button>
       <p id="monthViewNotice" role="status"></p>
       <p id="previewClock"></p>
     </div>
@@ -274,8 +278,8 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="firebase-config.js?v=oct2026-33"></script>
-  <script src="cheerleader.js?v=oct2026-33"></script>
-  <script src="group-challenge.js?v=oct2026-33"></script>
+  <script src="firebase-config.js?v=oct2026-34"></script>
+  <script src="cheerleader.js?v=oct2026-34"></script>
+  <script src="group-challenge.js?v=oct2026-34"></script>
 </body>
 </html>
