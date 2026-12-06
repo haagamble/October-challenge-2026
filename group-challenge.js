@@ -129,6 +129,7 @@ function setupChallengeNavigation() {
 
 function setupMonthView() {
   setupChallengeNavigation();
+  document.getElementById('decemberLights').classList.toggle('hidden', !IS_DECEMBER);
   document.getElementById('newCheerOptInLabel').classList.toggle('hidden', MONTH_KEY !== '2026-11');
   document.getElementById('newCheerOptInNote').classList.toggle('hidden', MONTH_KEY !== '2026-11');
   const title = `${MONTH_NAME} ${CHALLENGE_YEAR} Group Challenge`;
