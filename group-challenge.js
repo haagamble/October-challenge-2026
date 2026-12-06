@@ -1028,7 +1028,7 @@ function renderTeamStats() {
       ${best ? `<p>Best team total: <b>${formatNumber(best.points)} points</b> on ${formatDate(best.date)}.</p>` : ''}
     </div>
     <p class="team-stats-note">Each day stands on its own: we can meet that day's goal even while catching up for the month. Today's results are still in progress and are excluded from the summary above.</p>
-    <p class="team-stats-note">The daily goal is ${DAILY_PERSON_GOAL} points per participant on scoring days. Each eligible full week includes ${IS_DECEMBER ? 'two rest days' : 'one rest day'} with no goal. Additional missed days still count toward the goal. Total people participating includes people who logged activity points, rested, or missed logging. Joined, not started counts members of the current roster who had not begun by that date. Cheerleader bonuses alone do not count as logging activity points. Team totals can grow as more people start.</p>
+    <p class="team-stats-note">The daily goal is ${DAILY_PERSON_GOAL} points per participant on scoring days. Each eligible full week includes ${IS_DECEMBER ? 'two rest days' : 'one rest day'} with no goal. Additional missed days still count toward the goal. Total people participating includes people who logged activity points, rested, or missed logging. Joined, not started counts members of the current roster who had not begun by that date.${IS_DECEMBER ? '' : ' Cheerleader bonuses alone do not count as logging activity points.'} Team totals can grow as more people start.</p>
     ${rows.length ? rows.slice().reverse().map(row => `
       <section class="team-stats-day ${row.met ? 'goal-met' : ''}">
         <h3>${formatDate(row.date)}${row.isToday ? ' · Today, in progress' : ''}</h3>
