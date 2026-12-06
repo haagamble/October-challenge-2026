@@ -56,7 +56,48 @@ run(`
  assert.equal(computeTeamGoalThroughDay(20),0); assert.equal(canChooseRestToday(),true);
  entriesByUid.new[challengeKey(7)]={rest:true}; assert.equal(computeTeamGoalThroughDay(20),3000);
  entriesByUid.new={}; day=8; entriesByUid.new[challengeKey(8)]=points();
- assert.equal(computeTeamGoalThroughDay(20),3300); // six partial-week days plus five full-week days
+ assert.equal(computeTeamGoalThroughDay(20),2700); // four partial-week days plus five full-week days
+`);
+// Every late-start date: allowances shrink only when needed to retain one activity day.
+run(`
+  for (const returning of [true,false]) {
+    for (let first=7;first<=20;first++) {
+      day=first; ownedUid='late';
+      participants=[{uid:'late',name:'Late',returning,startDate:challengeKey(first)}];
+      entriesByUid={late:{[challengeKey(first)]:points()}};
+      const end=first<14?13:20;
+      const allowance=Math.min(2,end-first);
+      const expected=(end-first+1-allowance+(first<14?5:0))*300;
+      assert.equal(decemberRestWeek('late',first).allowance,allowance);
+      assert.equal(computeTeamGoalThroughDay(20),expected,'goal starting '+first);
+      assert.equal(computeTeamGoalThroughDay(first-1),0);
+      assert.equal(decemberRestWeek('late',first).restDays.every(d=>d>=first),true);
+      if (first===12 || first===19) {
+        entriesByUid.late[challengeKey(first)]={rest:true};
+        assert.equal(isRestDay('late',challengeKey(first)),true);
+        day=first+1;
+        assert.equal(canChooseRestToday(),false);
+        assert.equal(canLogToday(),true);
+      }
+      if (first===13 || first===20) assert.equal(canChooseRestToday(),false);
+    }
+  }
+  // New members can begin with Rest midweek; it starts their participation there.
+  day=10; ownedUid='new'; participants=[{uid:'new',name:'New'}]; entriesByUid={new:{}};
+  assert.equal(canChooseRestToday(),true);
+  entriesByUid.new[challengeKey(10)]={rest:true};
+  assert.equal(getParticipationStartDay('new'),10);
+  assert.equal(computeTeamGoalThroughDay(20),2100);
+  day=11; assert.equal(canChooseRestToday(),true);
+  entriesByUid.new[challengeKey(11)]={rest:true};
+  day=12; assert.equal(canChooseRestToday(),false); assert.equal(canLogToday(),true);
+  // Automatic rest begins at the late start, never before it.
+  participants=[{uid:'late',returning:true,startDate:challengeKey(10)}]; ownedUid='late'; entriesByUid={late:{}};
+  assert.equal(isRestDay('late',challengeKey(9)),false);
+  assert.equal(isRestDay('late',challengeKey(10)),true);
+  assert.equal(isRestDay('late',challengeKey(11)),true);
+  assert.equal(isRestDay('late',challengeKey(12)),false);
+  assert.equal(computeTeamGoalThroughDay(20),2100);
 `);
 for(const [now,before,active,day] of [
  ['2026-12-07T07:59:59Z',true,false,7], ['2026-12-07T08:00:00Z',false,true,7],

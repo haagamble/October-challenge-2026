@@ -14,8 +14,10 @@ copied from previous months. October and November rules and data stay unchanged.
   each activity can be doubled once per week. Choices reset December 14.
 - No assigned cheerleaders, opt-in controls, schedule generation, or bonuses.
 - Existing joining semantics apply: returning members start on joining (December 7
-  for early opt-ins); new members start with first points or opening-week Rest.
-  Partial starting weeks have no rest allowance. Unused rest is reserved at week
+  for early opt-ins); new members start with first points or a Rest selection when more than one day remains that week.
+  Partial starting weeks allow up to two rest days, leaving at least one activity
+  day. For example, starting December 8 contributes 2,700 points; starting
+  December 12 contributes 1,800 points. Unused rest is reserved at week
   end; completed zero-point days automatically consume rest before extra misses
   count toward the goal. Allowances do not carry over.
 
@@ -26,7 +28,7 @@ copied from previous months. October and November rules and data stay unchanged.
 2. In Firebase Data, set only `settingsDecember2026/joinOpen` to boolean `true`.
    Do not replace the database root or modify October/November records.
 3. Publish the updated app assets, including `index.html`, `group-challenge.js`,
-   `cheerleader.js`, `group-challenge.css`, and `service-worker.js`. Version 28
+   `cheerleader.js`, `group-challenge.css`, and `service-worker.js`. Version 29
    lets existing installations detect the update without reinstalling.
    No December cheerleader workflow needs to run.
 

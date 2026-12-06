@@ -1592,7 +1592,7 @@ function getParticipationStartDay(uid) {
     if (!isChallengeDateKey(key) || key > today) return false;
     const day = Number(key.slice(-2));
     return computeRawPlayerPoints(uid, key) > 0 ||
-      ((IS_DECEMBER ? [7,14] : [1, 8, 15, 22]).includes(day) && getPlayerEntry(uid, key)?.rest === true);
+      ((IS_DECEMBER ? isChallengeDateKey(key) : [1, 8, 15, 22].includes(day)) && getPlayerEntry(uid, key)?.rest === true);
   });
   return first ? Number(first.slice(-2)) : null;
 }
@@ -1632,11 +1632,11 @@ function canChooseRestToday() {
   if (IS_DECEMBER) {
     const day = getCurrentDate().getUTCDate();
     const week = decemberRestWeek(ownedUid, day);
-    const canStart = getParticipationStartDay(ownedUid) === null && [7, 14].includes(day);
+    const canStart = getParticipationStartDay(ownedUid) === null && day < week.end;
     return !!ownedUid && participants.some(p => p.uid === ownedUid) &&
       isInChallengeMonth() && !pendingOwnedSaves && (week.eligible || canStart) &&
       !getPlayerEntry(ownedUid, challengeKey(day))?.rest &&
-      week.restDays.filter(d => d < day).length < 2 &&
+      week.restDays.filter(d => d < day).length < (canStart ? Math.min(2, week.end - day) : week.allowance) &&
       computeRawPlayerPoints(ownedUid, challengeKey(day)) === 0;
   }
   if (!ownedUid || !isInChallengeMonth() || pendingOwnedSaves) return false;
@@ -1927,16 +1927,18 @@ function todayKeyForPace() { return actualTodayKey() > challengeKey(20) ? challe
 function decemberRestWeek(uid, day) {
   const start = day < 14 ? 7 : 14, end = start+6;
   const first = getParticipationStartDay(uid);
-  const eligible = first !== null && first <= start;
+  const participationStart = first === null ? null : Math.max(start, first);
+  const allowance = participationStart === null ? 0 : Math.max(0, Math.min(2, end - participationStart));
+  const eligible = allowance > 0;
   const restDays=[];
   if (eligible) {
-    for (let d=start; d<=end && restDays.length<2; d++) {
+    for (let d=participationStart; d<=end && restDays.length<allowance; d++) {
       const key=challengeKey(d);
       if (key<=actualTodayKey() && (getPlayerEntry(uid,key)?.rest || (key<actualTodayKey() && computeRawPlayerPoints(uid,key)===0))) restDays.push(d);
     }
-    for (let d=end; restDays.length<2; d--) if (!restDays.includes(d)) restDays.push(d);
+    for (let d=end; restDays.length<allowance; d--) if (!restDays.includes(d)) restDays.push(d);
   }
-  return {start,end,eligible,restDays:restDays.sort((a,b)=>a-b),restDay:restDays.includes(day)?day:null};
+  return {start,end,eligible,allowance,restDays:restDays.sort((a,b)=>a-b),restDay:restDays.includes(day)?day:null};
 }
 function decemberGoal(lastDay) {
   if (isBeforeChallenge()) return 0;
@@ -1966,8 +1968,8 @@ function renderDecemberRest() {
   button.textContent=isRestDay(ownedUid,challengeKey(day))?'Today is Rest':'Rest today';
   document.getElementById('restStatus').textContent=!isInChallengeMonth()
     ? isBeforeChallenge()?'Starts December 7, Pacific time.':'December challenge complete.'
-    : week.eligible ? 'Two rest days this week. Completed zero-point days use your allowance automatically; unused rest is reserved at week end. Extra missed days still count toward the goal.'
-    : 'Two rest days apply to full weeks. Start with points, or Rest on December 7 or 14. Partial starting weeks have no rest allowance.';
+    : week.eligible ? `You have ${week.allowance} rest day${week.allowance === 1 ? '' : 's'} this week. Completed zero-point days use your allowance automatically; unused rest is reserved at week end. Extra missed days still count toward the goal.`
+    : 'Up to two rest days per week, with at least one activity day in a partial starting week. Start with points, or choose Rest if more than one day remains this week.';
   document.getElementById('weekScheduleTitle').textContent=`Choose your doubles: December ${week.start}-${week.end}`;
   const list=document.getElementById('weekSchedule'); list.replaceChildren();
   for(let d=week.start;d<=week.end;d++) {
@@ -2004,7 +2006,7 @@ function setupDecemberView() {
   // Replace only December's help, preserving the established help for historical months.
   for(const node of help.querySelectorAll('h3, p')) node.classList.add('hidden');
   const rules=document.createElement('p');
-  rules.textContent='December 7-20, Pacific time. Choose up to three activities per day using the existing activity caps (100 base points each); max 400 daily. Double one selected activity each activity day. Each activity can be doubled once December 7-13, then once again December 14-20. Two rest days per full week; completed zero-point days use your allowance automatically, with unused rest reserved for the last days of the week. No carryover; extra missed days count toward the goal. The goal is 300 per scoring day, or 3,000 per full-challenge participant. Returning participants must join December; their goal starts on joining (December 7 for early joins). New participants start with their first points, or Rest on December 7 or 14. Partial starting weeks have no rest allowance. No assigned cheerleaders or cheerleader bonuses. Other is capped at 100 base points; count each exercise only once, in one category. Wall/knee pushups and crunches count. Modified pullups earn 2 points per rep. Running and walking share one cap. One bird dog rep is a right-left pair.';
+  rules.textContent='December 7-20, Pacific time. Choose up to three activities per day using the existing activity caps (100 base points each); max 400 daily. Double one selected activity each activity day. Each activity can be doubled once December 7-13, then once again December 14-20. Two rest days per full week; completed zero-point days use your allowance automatically, with unused rest reserved for the last days of the week. No carryover; extra missed days count toward the goal. The goal is 300 per scoring day, or 3,000 per full-challenge participant. Returning participants must join December; their goal starts on joining (December 7 for early joins). New participants start with their first points, or a Rest selection when more than one day remains that week. Partial starting weeks allow up to two rest days, leaving at least one activity day. No assigned cheerleaders or cheerleader bonuses. Other is capped at 100 base points; count each exercise only once, in one category. Wall/knee pushups and crunches count. Modified pullups earn 2 points per rep. Running and walking share one cap. One bird dog rep is a right-left pair.';
   document.getElementById('helpContent').appendChild(rules);
 }
 init();
