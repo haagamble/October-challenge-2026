@@ -2,17 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="app-version" content="32">
+  <meta name="app-version" content="33">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#245f49">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Group Fit">
   <title>October 2026 Group Challenge</title>
-  <link rel="manifest" href="manifest.webmanifest?v=oct2026-32">
+  <link rel="manifest" href="manifest.webmanifest?v=oct2026-33">
   <link rel="icon" href="icons/icon-32.png?v=purple1" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=purple1">
-  <link rel="stylesheet" href="group-challenge.css?v=oct2026-32">
+  <link rel="stylesheet" href="group-challenge.css?v=oct2026-33">
 </head>
 <body>
   <div class="app-shell">
@@ -27,22 +27,6 @@
       <h2>Congratulations, team! &#127881;</h2>
       <p id="goalCelebrationMessage"></p>
     </section>
-
-    <div id="challengeNavigation" class="card panel hidden">
-      <div id="testMonthPicker" class="hidden">
-      <label for="challengeMonth">Challenge month</label>
-      <select id="challengeMonth">
-        <option value="2026-10">October 2026</option>
-        <option value="2026-11">November 2026</option>
-        <option value="2026-12">December 2026</option>
-      </select>
-      </div>
-      <button id="pastChallengesButton" class="btn" type="button" aria-expanded="false" aria-controls="pastChallengesList">Past challenges</button>
-      <div id="pastChallengesList" class="hidden"></div>
-      <button id="currentChallengeButton" class="btn primary hidden" type="button">Back to current challenge</button>
-      <p id="monthViewNotice" role="status"></p>
-      <p id="previewClock"></p>
-    </div>
 
     <section id="nextChallengeCard" class="card panel hidden">
       <h2>Next month's challenge</h2>
@@ -190,6 +174,22 @@
         <div id="participationList" class="participation-list"></div>
       </section>
     </main>
+    <div id="challengeNavigation" class="card panel hidden">
+      <div id="testMonthPicker" class="hidden">
+      <label for="challengeMonth">Challenge month</label>
+      <select id="challengeMonth">
+        <option value="2026-10">October 2026</option>
+        <option value="2026-11">November 2026</option>
+        <option value="2026-12">December 2026</option>
+      </select>
+      </div>
+      <button id="pastChallengesButton" class="btn" type="button" aria-expanded="false" aria-controls="pastChallengesList">Past challenges</button>
+      <div id="pastChallengesList" class="hidden"></div>
+      <button id="currentChallengeButton" class="btn primary hidden" type="button">Back to current challenge</button>
+      <p id="monthViewNotice" role="status"></p>
+      <p id="previewClock"></p>
+    </div>
+
     <footer class="app-version" id="appVersion"></footer>
   </div>
 
@@ -274,8 +274,8 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="firebase-config.js?v=oct2026-32"></script>
-  <script src="cheerleader.js?v=oct2026-32"></script>
-  <script src="group-challenge.js?v=oct2026-32"></script>
+  <script src="firebase-config.js?v=oct2026-33"></script>
+  <script src="cheerleader.js?v=oct2026-33"></script>
+  <script src="group-challenge.js?v=oct2026-33"></script>
 </body>
 </html>
