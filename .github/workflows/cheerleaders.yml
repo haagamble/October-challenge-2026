@@ -3,12 +3,14 @@ on:
   schedule:
     # November 2 at 00:17 Pacific in 2026, with retries on days 3–7.
     - cron: '17 8 2-7 11 *'
+    # December midnight Pacific, with retries; eligibility is saved only once.
+    - cron: '10,25,40 8 7-20 12 *'
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Check access, open November joining, or generate after the cutoff'
+        description: 'Check access, open November joining, generate cheerleaders, or freeze December encouragement'
         type: choice
-        options: [check, initialize, generate]
+        options: [check, initialize, generate, encouragement]
         default: check
 permissions:
   contents: read
@@ -46,5 +48,5 @@ jobs:
         env:
           FIREBASE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
           FIREBASE_DATABASE_URL: https://october-challenge-2026-default-rtdb.firebaseio.com/
-          SCHEDULE_MODE: ${{ github.event.inputs.mode || 'generate' }}
+          SCHEDULE_MODE: ${{ github.event.inputs.mode || 'auto' }}
         run: node schedule-cheerleaders.cjs

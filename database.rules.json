@@ -173,7 +173,7 @@
       ".read": "auth != null",
       "$uid": {
         ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && root.child('settingsDecember2026/joinOpen').val() === true && now < 1797840000000 && (now >= 1796630400000 || (root.child('groupChallengeNovember2026').child($uid).exists() || root.child('groupChallengeOctober2026').child($uid).exists()))",
-        ".validate": "newData.hasChildren(['name','nameKey','joinedAt','returning','cheerOptIn']) && (data.exists() || !newData.hasChild('entries'))",
+        ".validate": "newData.hasChildren(['name','nameKey','joinedAt','returning','cheerOptIn']) && (data.exists() || !newData.hasChild('entries')) && (data.exists() || !newData.hasChild('encouragement'))",
         "name": {
           ".validate": "data.exists() ? newData.val() === data.val() : (newData.isString() && newData.val().length >= 1 && newData.val().length <= 30 && newData.val().matches(/^[^ ](.*[^ ])?$/) && (!(root.child('groupChallengeNovember2026').child($uid).exists() || root.child('groupChallengeOctober2026').child($uid).exists()) || newData.val() === (root.child('groupChallengeNovember2026').child($uid).exists() ? root.child('groupChallengeNovember2026').child($uid).child('name').val() : root.child('groupChallengeOctober2026').child($uid).child('name').val())))"
         },
@@ -220,6 +220,12 @@
         },
         "$other": {
           ".validate": false
+        },
+        "encouragement": {
+          "$date": {
+            ".write": "auth != null && auth.uid === $uid && root.child('groupChallengeDecember2026').child($uid).exists() && (($date === '2026-12-08' && now >= 1796716800000 && now < 1796803200000) || ($date === '2026-12-09' && now >= 1796803200000 && now < 1796889600000) || ($date === '2026-12-10' && now >= 1796889600000 && now < 1796976000000) || ($date === '2026-12-11' && now >= 1796976000000 && now < 1797062400000) || ($date === '2026-12-12' && now >= 1797062400000 && now < 1797148800000) || ($date === '2026-12-13' && now >= 1797148800000 && now < 1797235200000) || ($date === '2026-12-14' && now >= 1797235200000 && now < 1797321600000) || ($date === '2026-12-15' && now >= 1797321600000 && now < 1797408000000) || ($date === '2026-12-16' && now >= 1797408000000 && now < 1797494400000) || ($date === '2026-12-17' && now >= 1797494400000 && now < 1797580800000) || ($date === '2026-12-18' && now >= 1797580800000 && now < 1797667200000) || ($date === '2026-12-19' && now >= 1797667200000 && now < 1797753600000) || ($date === '2026-12-20' && now >= 1797753600000 && now < 1797840000000)) && (!newData.exists() || root.child('encouragementDecember2026/days').child($date).child('eligible').val() === true)",
+            ".validate": "newData.isBoolean() && newData.val() === true"
+          }
         }
       }
     },
@@ -233,6 +239,10 @@
         ".write": "auth != null && newData.exists() && root.child('settingsDecember2026/joinOpen').val() === true && now < 1797840000000 && (!data.exists() || data.val() === auth.uid)",
         ".validate": "newData.isString() && newData.val() === auth.uid"
       }
+    },
+    "encouragementDecember2026": {
+      ".read": "auth != null",
+      ".write": false
     }
   }
 }

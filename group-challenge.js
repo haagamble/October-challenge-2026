@@ -75,6 +75,8 @@ let pendingOwnedSaves = 0;
 let goalCelebratedThisVisit = false;
 let teamCheerTotals = {};
 let bonusClubMembers = {};
+let encouragementByUid = {};
+let encouragementDays = {};
 const unsavedActivityInputs = new Set();
 
 const els = {};
@@ -261,6 +263,7 @@ function cacheElements() {
 }
 
 function bindEvents() {
+  document.getElementById('encouragementClaim').addEventListener('change', event => updateEncouragementClaim(event.target.checked));
   document.getElementById('highlightsButton').addEventListener('click', () => {
     if (!isCompletedChallenge() || loadState !== 'ready') return;
     renderHighlights();
@@ -402,7 +405,13 @@ function monthlyNameKey(name) {
 }
 
 async function fetchMonthlyPrivate() {
-  if (IS_DECEMBER) { cheerSchedule={}; cheerClaims={}; teamCheerTotals={}; bonusClubMembers={}; cheerReady=true; return; }
+  if (IS_DECEMBER) {
+    const response = await firebaseRequest('encouragementDecember2026/days');
+    if (!response.ok) throw new Error('Could not load December encouragement updates.');
+    encouragementDays = await response.json() || {};
+    cheerSchedule={}; cheerClaims={}; teamCheerTotals={}; bonusClubMembers={}; cheerReady=true;
+    return;
+  }
   const uid = authSession.localId;
   const [own, status, bonuses, club] = await Promise.all([
     firebaseRequest(`cheerleaderPrivateNovember2026/users/${uid}`),
@@ -442,10 +451,12 @@ async function fetchLiveMonth() {
   if (IS_DECEMBER && !oldName) { const older=await firebaseRequest(`groupChallengeOctober2026/${uid}/name`); if (!older.ok) throw new Error('Could not load previous membership.'); oldName=await older.json(); }
   participants = [];
   entriesByUid = {};
+  if (IS_DECEMBER) encouragementByUid = {};
   for (const [id, record] of Object.entries(records || {})) {
     if (!record?.name) continue;
     participants.push({uid:id,name:record.name,returning:record.returning,joinedAt:record.joinedAt,cheerOptIn:record.cheerOptIn});
     entriesByUid[id] = sanitizeEntries(record.entries || {});
+    if (IS_DECEMBER) encouragementByUid[id] = record.encouragement || {};
   }
   participants.sort((a,b) => a.name.localeCompare(b.name));
   returningMembers = oldName ? [{uid,name:oldName}] : [];
@@ -484,6 +495,11 @@ async function fetchAll(force = false) {
     const data = JSON.parse(localStorage.getItem(TEST_STORAGE_KEY) || 'null');
     participants = data?.participants || [];
     entriesByUid = Object.fromEntries(Object.entries(data?.entriesByUid || {}).map(([uid, entries]) => [uid, sanitizeEntries(entries)]));
+    if (IS_DECEMBER) {
+      encouragementByUid = data?.encouragementByUid || {};
+      encouragementDays = data?.encouragementDays || {};
+      ensureLocalEncouragementDay();
+    }
     cheerSchedule = data?.cheerSchedule || {};
     cheerClaims = data?.cheerClaims || {};
     cheerReady = true;
@@ -566,7 +582,7 @@ async function saveOwnedRecord(dateKey = actualTodayKey()) {
   if (!isInChallengeMonth() && !earlyOptIn) throw new Error('This month is read-only.');
 
   if (TEST_MODE) {
-    localStorage.setItem(TEST_STORAGE_KEY, JSON.stringify({ participants, entriesByUid, cheerSchedule, cheerClaims }));
+    localStorage.setItem(TEST_STORAGE_KEY, JSON.stringify({ participants, entriesByUid, cheerSchedule, cheerClaims, ...(IS_DECEMBER ? {encouragementByUid, encouragementDays} : {}) }));
     return;
   }
 
@@ -743,6 +759,7 @@ async function joinChallenge() {
 }
 
 function resetTestData() {
+  if (TEST_MODE && IS_DECEMBER) { encouragementByUid = {}; encouragementDays = {}; }
   cheerSchedule = {};
   cheerClaims = {};
   cheerReady = true;
@@ -804,6 +821,7 @@ function refreshAll() {
 }
 
 function render() {
+  renderEncouragement();
   renderHighlights();
   renderCheerleader();
   renderNames();
@@ -1368,7 +1386,7 @@ function renderPersonalSummary() {
 
   const todayKey = formatDateKey(getCurrentDate());
   els.personalMonth.textContent = formatNumber(computePlayerMonthTotal(ownedUid));
-  els.personalToday.textContent = formatNumber(computePlayerTotalsForDate(ownedUid, todayKey) + cheerBonus(ownedUid, todayKey));
+  els.personalToday.textContent = formatNumber(computePlayerTotalsForDate(ownedUid, todayKey) + cheerBonus(ownedUid, todayKey) + encouragementPoints(ownedUid, todayKey));
   els.personalAverage.textContent = formatNumber(computePlayerDailyAverage(ownedUid));
   const participationDays = isBeforeChallenge() ? 0 : getDaysElapsed();
   els.personalParticipation.textContent = `${participationDays ? computePlayerParticipationDays(ownedUid, todayKey) : 0}/${participationDays}`;
@@ -1419,8 +1437,13 @@ function renderDailyHistory() {
     const section = document.createElement('section');
     section.className = 'history-day';
     const heading = document.createElement('h3');
-    heading.textContent = `${formatDate(date)} — ${formatNumber(computePlayerTotalsForDate(ownedUid, dateKey) + cheerBonus(ownedUid, dateKey))} pts`;
+    heading.textContent = `${formatDate(date)} — ${formatNumber(computePlayerTotalsForDate(ownedUid, dateKey) + cheerBonus(ownedUid, dateKey) + encouragementPoints(ownedUid, dateKey))} pts`;
     section.appendChild(heading);
+    if (encouragementPoints(ownedUid, dateKey)) {
+      const bonus = document.createElement('p');
+      bonus.textContent = 'WhatsApp encouragement bonus: +10 points';
+      section.appendChild(bonus);
+    }
     if (cheerBonus(ownedUid, dateKey)) {
       const bonus = document.createElement('p'); bonus.textContent = 'Cheerleader bonus: +100 points'; section.appendChild(bonus);
     }
@@ -1460,6 +1483,7 @@ function renderDailyHistory() {
 function is400ClubMember(uid,dateKey) {
   if(!isChallengeDateKey(dateKey))return false;
   const activity=computePlayerTotalsForDate(uid,dateKey);
+  if (IS_DECEMBER) return activity >= 400;
   return activity>=400 || (activity>=300 && (cheerBonus(uid,dateKey)===100 || (!TEST_MODE && MONTH_KEY!=='2026-10' && bonusClubMembers[dateKey]?.[uid]===true)));
 }
 
@@ -1513,7 +1537,7 @@ function renderParticipationList() {
 
 function computeTeamTotalForDate(date) {
   const dateKey = formatDateKey(date);
-  return participants.reduce((total, participant) => total + computePlayerTotalsForDate(participant.uid, dateKey) + cheerBonus(participant.uid, dateKey), 0)
+  return participants.reduce((total, participant) => total + computePlayerTotalsForDate(participant.uid, dateKey) + cheerBonus(participant.uid, dateKey) + encouragementPoints(participant.uid, dateKey), 0)
     + privateTeamBonusAdjustment(key => key === dateKey);
 }
 
@@ -1560,7 +1584,8 @@ function formatAmount(activity, amount) {
 function computePlayerMonthTotal(uid) {
   const entryMap = entriesByUid[uid] || {};
   return Object.keys(entryMap).reduce((total, dateKey) => total + computePlayerTotalsForDate(uid, dateKey), 0)
-    + Object.keys(cheerSchedule).reduce((total, key) => total + cheerBonus(uid, key), 0);
+    + Object.keys(cheerSchedule).reduce((total, key) => total + cheerBonus(uid, key), 0)
+    + Object.keys(encouragementByUid[uid] || {}).reduce((total, key) => total + encouragementPoints(uid, key), 0);
 }
 
 function computePlayerDailyAverage(uid) {
@@ -1696,9 +1721,9 @@ function computeMonthTotal() {
 function computeMonthTotalBeforeDate(dateKeyLimit) {
   return participants.reduce((total, participant) => {
     const entryMap = entriesByUid[participant.uid] || {};
-    return total + [...new Set([...Object.keys(entryMap), ...Object.keys(cheerSchedule)])].reduce((sum, dateKey) => {
+    return total + [...new Set([...Object.keys(entryMap), ...Object.keys(cheerSchedule), ...Object.keys(encouragementByUid[participant.uid] || {})])].reduce((sum, dateKey) => {
       if (!isChallengeDateKey(dateKey) || dateKey >= dateKeyLimit) return sum;
-      return sum + computePlayerTotalsForDate(participant.uid, dateKey) + cheerBonus(participant.uid, dateKey);
+      return sum + computePlayerTotalsForDate(participant.uid, dateKey) + cheerBonus(participant.uid, dateKey) + encouragementPoints(participant.uid, dateKey);
     }, 0);
   }, 0) + privateTeamBonusAdjustment(key => key < dateKeyLimit);
 }
@@ -2068,7 +2093,7 @@ function setupDecemberView() {
       'Count each exercise only once, in one category. For example, weighted squats go under Squats/Lunges or Strength, not both.'
     ]],
     ['Are there assigned cheerleaders?', [
-      'No assigned cheerleaders or cheerleader bonuses for December. Encouraging each other is always welcome!'
+      'No assigned cheerleaders for December. If we finished yesterday behind our cumulative target, everyone who has joined can claim 10 bonus points after encouraging the WhatsApp group today. The offer stays open all day, including on rest days. One claim per person per day; you can undo it that day. These points do not double, increase the goal, or count toward the 400 Club, activity averages, or participation starts.'
     ]]
   ];
   for (const [title, paragraphs] of sections) {
@@ -2178,7 +2203,73 @@ function renderHighlights() {
     ['Highest-scoring team day', `${dates(highlights.team)} - ${formatNumber(highlights.team.value)} points`]
   ];
   for (const [title, value] of rows) addHighlight(title, value);
-  addParagraph('Scorer and activity totals include double points and exclude cheerleader bonuses. Final team and team-day totals include recorded cheerleader bonuses. The 400 Club uses the original challenge rules.');
+  addParagraph(IS_DECEMBER ? 'Scorer and activity totals include double points and exclude WhatsApp encouragement bonuses. Final team and team-day totals include encouragement bonuses. The 400 Club requires 400 activity points.' : 'Scorer and activity totals include double points and exclude cheerleader bonuses. Final team and team-day totals include recorded cheerleader bonuses. The 400 Club uses the original challenge rules.');
   addParagraph('People who took part logged positive activity points or chose a valid rest day. Participated all days means the entire challenge, including valid rest days. Popularity is measured by points; unused activities count as zero. All ties are shown. Dates follow Pacific time.');
 }
+function encouragementPoints(uid, key) {
+  return IS_DECEMBER && isChallengeDateKey(key) && key <= actualTodayKey() &&
+    encouragementDays[key]?.eligible === true && encouragementByUid[uid]?.[key] === true ? 10 : 0;
+}
+
+function ensureLocalEncouragementDay() {
+  if (!TEST_MODE || !IS_DECEMBER || !isInChallengeMonth()) return;
+  const key = actualTodayKey();
+  if (encouragementDays[key]) return;
+  const yesterday = getCurrentDate().getUTCDate() - 1;
+  const previousGoal = decemberGoal(yesterday);
+  const previousScore = computeMonthTotalBeforeDate(key);
+  encouragementDays[key] = {eligible: yesterday >= START_DAY && previousGoal > 0 && previousScore < previousGoal, previousGoal, previousScore};
+  const data = JSON.parse(localStorage.getItem(TEST_STORAGE_KEY) || '{}');
+  localStorage.setItem(TEST_STORAGE_KEY, JSON.stringify({...data, encouragementDays}));
+}
+
+function canClaimEncouragement() {
+  return IS_DECEMBER && isInChallengeMonth() && loadState === 'ready' && !pendingOwnedSaves &&
+    participants.some(person => person.uid === ownedUid) && encouragementDays[actualTodayKey()]?.eligible === true;
+}
+
+function renderEncouragement() {
+  const card = document.getElementById('encouragementCard');
+  if (!card) return;
+  const visible = IS_DECEMBER && isInChallengeMonth() && loadState === 'ready' &&
+    encouragementDays[actualTodayKey()]?.eligible === true;
+  card.classList.toggle('hidden', !visible);
+  if (!visible) return;
+  const checkbox = document.getElementById('encouragementClaim');
+  checkbox.checked = encouragementByUid[ownedUid]?.[actualTodayKey()] === true;
+  checkbox.disabled = !canClaimEncouragement();
+}
+
+async function updateEncouragementClaim(claimed) {
+  if (!canClaimEncouragement()) { renderEncouragement(); return; }
+  const key = actualTodayKey(), uid = ownedUid;
+  const previous = encouragementByUid[uid]?.[key];
+  pendingOwnedSaves++;
+  render();
+  try {
+    if (!TEST_MODE) {
+      const response = await firebaseRequest(`${CHALLENGE_DATA_PATH}/${uid}/encouragement/${key}`, {
+        method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(claimed ? true : null)
+      });
+      if (!response.ok) throw new Error('Could not save your encouragement bonus. Please refresh and try again.');
+    }
+    encouragementByUid[uid] ||= {};
+    if (claimed) encouragementByUid[uid][key] = true;
+    else delete encouragementByUid[uid][key];
+    if (TEST_MODE) {
+      try { await saveOwnedRecord(); }
+      catch (error) {
+        if (previous === true) encouragementByUid[uid][key] = true;
+        else delete encouragementByUid[uid][key];
+        throw error;
+      }
+    }
+  } catch (error) {
+    showToast(error.message || 'Could not save your encouragement bonus.');
+  } finally {
+    pendingOwnedSaves--;
+    render();
+  }
+}
+
 init();

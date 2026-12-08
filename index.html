@@ -2,17 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="app-version" content="40">
+  <meta name="app-version" content="41">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#245f49">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Group Fit">
   <title>October 2026 Group Challenge</title>
-  <link rel="manifest" href="manifest.webmanifest?v=oct2026-40">
+  <link rel="manifest" href="manifest.webmanifest?v=oct2026-41">
   <link rel="icon" href="icons/icon-32.png?v=purple1" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=purple1">
-  <link rel="stylesheet" href="group-challenge.css?v=oct2026-40">
+  <link rel="stylesheet" href="group-challenge.css?v=oct2026-41">
 </head>
 <body>
   <div class="app-shell">
@@ -81,6 +81,13 @@
 
     <div id="nameGrid" class="name-grid hidden"></div>
     <div id="identityNote" class="identity-note hidden"></div>
+
+    <section id="encouragementCard" class="card panel hidden" aria-labelledby="encouragementTitle">
+      <h2 id="encouragementTitle">&#127876; Could you bring a little cheer today in our WhatsApp group?</h2>
+      <p>We finished yesterday behind our cumulative target. Share a little encouragement, a funny meme, or celebrate someone's effort in WhatsApp.</p>
+      <label class="cheerleader-claim"><input id="encouragementClaim" type="checkbox"> I posted some encouragement in WhatsApp today - claim 10 bonus points</label>
+      <p class="card-note">One claim per person today, including on rest days. No double points or 400 Club qualification. You can uncheck an accidental claim today. The offer stays open even if we catch up.</p>
+    </section>
 
     <section id="automaticCheerPanel" class="card panel hidden" aria-labelledby="automaticCheerTitle">
       <h2 id="automaticCheerTitle">Your cheerleader dates</h2>
@@ -299,8 +306,8 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="firebase-config.js?v=oct2026-40"></script>
-  <script src="cheerleader.js?v=oct2026-40"></script>
-  <script src="group-challenge.js?v=oct2026-40"></script>
+  <script src="firebase-config.js?v=oct2026-41"></script>
+  <script src="cheerleader.js?v=oct2026-41"></script>
+  <script src="group-challenge.js?v=oct2026-41"></script>
 </body>
 </html>

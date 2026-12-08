@@ -12,7 +12,8 @@ copied from previous months. October and November rules and data stay unchanged.
 - Choose up to three activities daily, retaining the existing base caps and
   400-point activity maximum. Choose one selected activity to double each day;
   each activity can be doubled once per week. Choices reset December 14.
-- No assigned cheerleaders, opt-in controls, schedule generation, or bonuses.
+- No assigned cheerleaders or private rotation. A separate 10-point WhatsApp
+  encouragement bonus is offered only after finishing yesterday behind target.
 - Existing joining semantics apply: returning members start on joining (December 7
   for early opt-ins); new members start with first points or a Rest selection when more than one day remains that week.
   Partial starting weeks allow up to two rest days, leaving at least one activity
@@ -28,9 +29,37 @@ copied from previous months. October and November rules and data stay unchanged.
 2. In Firebase Data, set only `settingsDecember2026/joinOpen` to boolean `true`.
    Do not replace the database root or modify October/November records.
 3. Publish the updated app assets, including `index.html`, `group-challenge.js`,
-   `cheerleader.js`, `group-challenge.css`, and `service-worker.js`. Version 40
+   `cheerleader.js`, `group-challenge.css`, and `service-worker.js`. Version 41
    lets existing installations detect the update without reinstalling.
-   No December cheerleader workflow needs to run.
+4. For the encouragement-bonus update, publish the new database rules **before**
+   publishing the app. In GitHub Actions, run **Monthly cheerleaders** manually
+   with mode **encouragement** once after pushing. This saves today's eligibility;
+   it does not assign cheerleaders. The existing Google/GitHub OIDC connection
+   described in SETUP-NOVEMBER.md must be configured and working.
+   No December cheerleader schedule is generated.
+
+### Conditional WhatsApp encouragement bonus
+
+The card is hidden unless the team finished the previous Pacific day below its
+cumulative target. Day one never qualifies. Today catching up or falling behind
+cannot change today's offer. Every joined member can claim once after posting
+encouragement in WhatsApp, including on rest days, and undo the claim that day.
+The 10 points count in personal/team totals, history, pace, and final team recap;
+they do not double or affect activity averages, goals, participation starts,
+rest eligibility, activity awards, or the 400 Club. The app does not post messages
+or verify WhatsApp content.
+
+`schedule-encouragement.cjs` uses the same scoring functions as the app to freeze
+`encouragementDecember2026/days/YYYY-MM-DD` from completed days. Clients can read
+but cannot create or edit these eligibility records. The existing **Monthly
+cheerleaders** workflow runs at 00:10 Pacific December 7-20, with retries at 00:25
+and 00:40; GitHub can delay scheduled jobs. Until a day's record is saved, the
+card stays hidden. Manual mode **encouragement** initializes today's record if
+needed. ETag writes make retries idempotent and preserve the original decision.
+Only today's owner can save a boolean claim under
+`groupChallengeDecember2026/UID/encouragement/YYYY-MM-DD`, with eligible-day
+validation in Firebase rules. No Firebase root import or billing upgrade is needed.
+Local preview freezes eligibility in browser storage on first visit that day.
 
 Run `node verify-all.cjs` after changes and `node run-emulator.cjs` to check the
 actual Firebase rules engine. Local preview: `node preview.cjs`, then open

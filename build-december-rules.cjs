@@ -21,6 +21,16 @@ function addDecemberRules(result) {
     return `((${dates.map(d=>`$date === '${d}'`).join(' || ')}) && ${dates.map(d=>`($date === '${d}' || newData.val() !== newData.parent().parent().child('${d}/doubleActivity').val())`).join(' && ')})`;
   }).join(' || ');
   entry.doubleActivity={'.validate':`newData.isString() && ${selected} && (${unique})`};
+  const encouragementActive = Array.from({length:13}, (_,i) => {
+    const day=i+8, date=`2026-12-${String(day).padStart(2,'0')}`;
+    return `($date === '${date}' && now >= ${pacificMidnight(2026,11,day)} && now < ${pacificMidnight(2026,11,day+1)})`;
+  }).join(' || ');
+  member['.validate'] += " && (data.exists() || !newData.hasChild('encouragement'))";
+  member.encouragement = {$date:{
+    '.write': `auth != null && auth.uid === $uid && root.child('groupChallengeDecember2026').child($uid).exists() && (${encouragementActive}) && (!newData.exists() || root.child('encouragementDecember2026/days').child($date).child('eligible').val() === true)`,
+    '.validate': 'newData.isBoolean() && newData.val() === true'
+  }};
+  r.encouragementDecember2026 = {'.read':'auth != null','.write':false};
   member.entries={$date:entry};
   r.groupChallengeDecember2026={'.read':'auth != null','$uid':member};
   r.settingsDecember2026={'.read':'auth != null','.write':false};

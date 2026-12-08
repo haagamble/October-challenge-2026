@@ -70,8 +70,13 @@ async function runJob({rest, month = '2026-11', mode = 'check', now = Date.now()
 }
 module.exports = {makePrivateSchedule,createRest,runJob};
 if (require.main === module) {
-  Promise.resolve().then(()=>runJob({rest:createRest({url:process.env.FIREBASE_DATABASE_URL,token:process.env.FIREBASE_ACCESS_TOKEN}),
-    mode:process.env.SCHEDULE_MODE || 'check'})).then(message=>console.log(message)).catch(error=>{
-      console.error(error.message);process.exitCode=1;
-    });
+  Promise.resolve().then(()=>{
+    const rest=createRest({url:process.env.FIREBASE_DATABASE_URL,token:process.env.FIREBASE_ACCESS_TOKEN});
+    const mode=process.env.SCHEDULE_MODE || 'check';
+    const december=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit'}).format(new Date()).startsWith('2026-12');
+    if(mode==='encouragement' || (mode==='auto' && december)) return require('./schedule-encouragement.cjs').runEncouragementJob({rest});
+    return runJob({rest,mode:mode==='auto'?'generate':mode});
+  }).then(message=>console.log(message)).catch(error=>{
+    console.error(error.message);process.exitCode=1;
+  });
 }
