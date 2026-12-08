@@ -1275,7 +1275,10 @@ function toggleActivity(activityId) {
     entry.selected.splice(selectedIndex, 1);
     delete entry.values[activityId];
     if (activityId === 'pullups') delete entry.pullupType;
-    if (IS_DECEMBER && entry.doubleActivity === activityId) delete entry.doubleActivity;
+    if (IS_DECEMBER && entry.doubleActivity === activityId) {
+      delete entry.doubleActivity;
+      chooseAutomaticDecemberDouble(entry, dateKey);
+    }
   } else {
     if (entry.selected.length >= 3) {
       showToast('Choose 3 activities max for the day.');
@@ -1297,7 +1300,9 @@ async function updateActivityValue(activityId, value) {
   const activity = getActivity(activityId);
   if (!activity || !entry.selected.includes(activityId)) return;
 
+  const previousPoints = computeActivityBasePoints(activity, entry.values[activityId] || 0, entry);
   entry.values[activityId] = normalizeActivityAmount(activity, value);
+  if (IS_DECEMBER && previousPoints === 0) chooseAutomaticDecemberDouble(entry, dateKey);
   if (await setOwnedEntry(dateKey, entry)) unsavedActivityInputs.delete(activityId);
 }
 
@@ -2028,6 +2033,23 @@ function renderDecemberRest() {
     list.appendChild(item);
   }
 }
+function decemberDoubleUsedThisWeek(activityId, dateKey, uid = ownedUid) {
+  const day = Number(dateKey.slice(-2));
+  const start = day < 14 ? 7 : 14;
+  return Array.from({length: 7}, (_, i) => challengeKey(start + i))
+    .some(key => key !== dateKey && decemberDouble(uid, key) === activityId);
+}
+
+function chooseAutomaticDecemberDouble(entry, dateKey) {
+  if (!IS_DECEMBER || entry.rest || entry.doubleActivity) return;
+  const activityId = entry.selected.find(id => {
+    const activity = getActivity(id);
+    return activity && computeActivityBasePoints(activity, entry.values[id] || 0, entry) > 0 &&
+      !decemberDoubleUsedThisWeek(id, dateKey);
+  });
+  if (activityId) entry.doubleActivity = activityId;
+}
+
 function renderDecemberDoublePicker(entry,canLog) {
   const label=document.createElement('label'); label.className='december-double-picker'; label.textContent='Double points activity: ';
   const select=document.createElement('select'); select.setAttribute('aria-label','Double points activity');
@@ -2035,8 +2057,7 @@ function renderDecemberDoublePicker(entry,canLog) {
   const key=formatDateKey(getCurrentDate());
   for(const id of entry.selected || []) {
     const option=document.createElement('option'); option.value=id; option.textContent=getActivity(id).name;
-    const start=getCurrentDate().getUTCDate()<14?7:14;
-    option.disabled=Array.from({length:7},(_,i)=>challengeKey(start+i)).some(k=>k!==key && decemberDouble(ownedUid,k)===id);
+    option.disabled = decemberDoubleUsedThisWeek(id, key);
     if(option.disabled) option.textContent+=' (used this week)';
     select.appendChild(option);
   }
@@ -2066,7 +2087,7 @@ function setupDecemberView() {
       'Each activity earns up to 100 base points. Your chosen double can earn up to 200 points, making the daily maximum 400.'
     ]],
     ['How do double points work?', [
-      'Choose one of your selected activities in the Double points activity menu. Only that activity earns double points that day.',
+      'Your first logged activity that can still be doubled this week is chosen automatically when it earns points. You can change it in the Double points activity menu. Only the chosen activity earns double points that day.',
       'You can double each activity only once per week. All choices reset on December 14, so you can use the same activities again in week two.',
       'You can repeat any activity for normal points. Using a double is optional.'
     ]],

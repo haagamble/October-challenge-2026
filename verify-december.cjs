@@ -168,3 +168,39 @@ async function verifyDecemberTransport() {
   console.log('PASS: December live-client transport uses December-only writes, existing participant identity, and no cheerleader requests.');
 }
 verifyDecemberTransport().catch(error=>{console.error(error);process.exitCode=1;});
+async function verifyAutomaticDoubles() {
+  const auto=context('2026-12-08T20:00:00Z');
+  await auto(`(async()=>{
+    let autoDay=8;
+    getChallengeDateParts=()=>({year:2026,month:12,day:autoDay});
+    participants=[{uid:'a',name:'A',returning:true,startDate:'2026-12-07'}]; ownedUid='a';
+    entriesByUid={a:{'2026-12-07':{selected:['walking'],values:{walking:40},doubleActivity:'walking'},
+      '2026-12-08':{selected:['walking','plank','squats'],values:{walking:0,plank:0,squats:0}}}};
+    setOwnedEntry=async(key,entry)=>{entriesByUid.a[key]=entry;return true;};
+    await updateActivityValue('plank',0);
+    assert.equal(getPlayerEntry('a',challengeKey(8)).doubleActivity,undefined);
+    await updateActivityValue('walking',20); // already doubled yesterday
+    assert.equal(getPlayerEntry('a',challengeKey(8)).doubleActivity,undefined);
+    await updateActivityValue('plank',30);
+    assert.equal(getPlayerEntry('a',challengeKey(8)).doubleActivity,'plank');
+    assert.equal(computeRawPlayerPoints('a',challengeKey(8)),70); // 50 walking + 20 plank
+    getPlayerEntry('a',challengeKey(8)).doubleActivity='squats'; // manual change
+    await updateActivityValue('squats',20);
+    assert.equal(getPlayerEntry('a',challengeKey(8)).doubleActivity,'squats');
+    toggleActivity('squats'); // removing chosen activity picks the remaining eligible logged one
+    assert.equal(getPlayerEntry('a',challengeKey(8)).doubleActivity,'plank');
+    toggleActivity('plank');
+    assert.equal(getPlayerEntry('a',challengeKey(8)).doubleActivity,undefined);
+    // Week two resets eligibility, and an amount that earns no base points does not select a double.
+    autoDay=14;
+    entriesByUid.a[challengeKey(14)]={selected:['walking'],values:{walking:0}};
+    await updateActivityValue('walking',1);
+    assert.equal(getPlayerEntry('a',challengeKey(14)).doubleActivity,undefined);
+    await updateActivityValue('walking',2);
+    assert.equal(getPlayerEntry('a',challengeKey(14)).doubleActivity,'walking');
+    const clean=sanitizeEntries(entriesByUid.a);
+    assert.equal(clean[challengeKey(14)].doubleActivity,'walking');
+  })()`);
+  console.log('PASS: automatic first eligible logged double, zero-point exclusion, weekly reuse guard/reset, manual override, removal fallback, and saved choice preservation.');
+}
+verifyAutomaticDoubles().catch(error=>{console.error(error);process.exitCode=1;});

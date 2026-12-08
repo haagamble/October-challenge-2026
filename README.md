@@ -11,7 +11,9 @@ copied from previous months. October and November rules and data stay unchanged.
 - Goal: 300 points per activity day, or 3,000 points per full-challenge participant.
 - Choose up to three activities daily, retaining the existing base caps and
   400-point activity maximum. Choose one selected activity to double each day;
-  each activity can be doubled once per week. Choices reset December 14.
+  each activity can be doubled once per week. The first eligible activity earning
+  points is automatically chosen; participants can change the choice in the menu.
+  Choices reset December 14.
 - No assigned cheerleaders or private rotation. A separate 10-point WhatsApp
   encouragement bonus is offered only after finishing yesterday behind target.
 - Existing joining semantics apply: returning members start on joining (December 7
@@ -29,7 +31,7 @@ copied from previous months. October and November rules and data stay unchanged.
 2. In Firebase Data, set only `settingsDecember2026/joinOpen` to boolean `true`.
    Do not replace the database root or modify October/November records.
 3. Publish the updated app assets, including `index.html`, `group-challenge.js`,
-   `cheerleader.js`, `group-challenge.css`, and `service-worker.js`. Version 41
+   `cheerleader.js`, `group-challenge.css`, and `service-worker.js`. Version 42
    lets existing installations detect the update without reinstalling.
 4. For the encouragement-bonus update, publish the new database rules **before**
    publishing the app. In GitHub Actions, run **Monthly cheerleaders** manually
