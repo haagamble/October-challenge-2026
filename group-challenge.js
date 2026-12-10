@@ -1328,7 +1328,9 @@ async function updatePullupType(type) {
 
 async function setOwnedEntry(dateKey, entry) {
   if (!ownedUid || dateKey !== actualTodayKey() || !isInChallengeMonth()) return;
-  if (entry.rest ? !canChooseRestToday() : !canLogToday()) return;
+  const undoRest = IS_DECEMBER && !entry.rest && entry.selected.length === 0 && canUndoRestToday();
+  if (entry.rest ? !canChooseRestToday() : !canLogToday() && !undoRest) return;
+  const previousEntry = getPlayerEntry(ownedUid, dateKey);
   if (!entriesByUid[ownedUid]) entriesByUid[ownedUid] = {};
   if (!entry.rest && entry.selected.length === 0) {
     delete entriesByUid[ownedUid][dateKey];
@@ -1341,6 +1343,7 @@ async function setOwnedEntry(dateKey, entry) {
     await saveOwnedRecord(dateKey);
     return true;
   } catch (error) {
+    if (undoRest && previousEntry) entriesByUid[ownedUid][dateKey] = previousEntry;
     showToast(error.message || 'Save failed. Check your connection.');
     await fetchAll(true);
   } finally {
@@ -1698,6 +1701,23 @@ function canChooseRestToday() {
     computeRawPlayerPoints(ownedUid, challengeKey(day)) === 0;
 }
 
+function canUndoRestToday() {
+  if (!IS_DECEMBER || !ownedUid || !isInChallengeMonth() || pendingOwnedSaves ||
+      !participants.some(person => person.uid === ownedUid)) return false;
+  const key = actualTodayKey();
+  const entry = getPlayerEntry(ownedUid, key);
+  if (entry?.rest !== true) return false;
+  // Re-evaluate the week without today's choice. A required rest day stays Rest.
+  delete entriesByUid[ownedUid][key];
+  try { return !isRestDay(ownedUid, key); }
+  finally { entriesByUid[ownedUid][key] = entry; }
+}
+
+function undoRestToday() {
+  if (!canUndoRestToday()) return;
+  return setOwnedEntry(actualTodayKey(), {selected: [], values: {}});
+}
+
 function chooseRestToday() {
   if (!canChooseRestToday()) return;
   setOwnedEntry(formatDateKey(getCurrentDate()), { rest: true, selected: [], values: {} });
@@ -2017,12 +2037,17 @@ function renderDecemberRest() {
   document.getElementById('festiveRestMessage').classList.toggle('hidden',
     !isInChallengeMonth() || !choseRest || !isRestDay(ownedUid, challengeKey(day)) || pendingOwnedSaves > 0);
   const button=document.getElementById('restButton');
-  button.disabled=!canChooseRestToday(); button.onclick=chooseRestToday;
-  button.textContent=isRestDay(ownedUid,challengeKey(day))?'Today is Rest':'Rest today';
+  const canUndo = canUndoRestToday();
+  button.disabled = !canUndo && !canChooseRestToday();
+  button.onclick = canUndo ? undoRestToday : chooseRestToday;
+  button.textContent = canUndo ? 'Undo rest - log activities instead' : isRestDay(ownedUid,challengeKey(day)) ? 'Today is Rest' : 'Rest today';
   document.getElementById('restStatus').textContent=!isInChallengeMonth()
     ? isBeforeChallenge()?'Starts December 7, Pacific time.':'December challenge complete.'
     : week.eligible ? `You have ${week.allowance} rest day${week.allowance === 1 ? '' : 's'} this week. Choose your own rest days. Completed zero-point days use your allowance automatically; any unused rest must be taken at week end. Extra missed days still count toward the goal.`
     : 'Up to two rest days per week, with at least one activity day in a partial starting week. Start with points, or choose Rest if more than one day remains this week.';
+  if (isInChallengeMonth() && isRestDay(ownedUid, challengeKey(day)) && !canUndo && !pendingOwnedSaves) {
+    document.getElementById('restStatus').textContent += ' Today must remain Rest so you use your remaining weekly rest allowance.';
+  }
   document.getElementById('weekScheduleTitle').textContent=`Choose your doubles: December ${week.start}-${week.end}`;
   const list=document.getElementById('weekSchedule'); list.replaceChildren();
   for(let d=week.start;d<=week.end;d++) {
@@ -2097,7 +2122,7 @@ function setupDecemberView() {
     ]],
     ['How do rest days work?', [
       'You get two rest days per full week. Tap Rest today when you want to use one. Rest earns zero points and disables activity logging for that day.',
-      "If you already logged points, clear today's activity values before choosing Rest. A saved Rest choice lasts for the day.",
+      "If you already logged points, clear today's activity values before choosing Rest. Changed your mind? Use Undo rest to log activities instead, before midnight Pacific. If all remaining days this week must be Rest to use your allowance, Rest cannot be undone.",
       'Completed days with zero activity points automatically use your remaining rest allowance after midnight Pacific time. Today stays open for logging. Unused rest is reserved for the last days of the week.',
       'Extra missed days still count toward the goal. Rest allowances do not carry over to the next week.'
     ]],

@@ -31,7 +31,7 @@ copied from previous months. October and November rules and data stay unchanged.
 2. In Firebase Data, set only `settingsDecember2026/joinOpen` to boolean `true`.
    Do not replace the database root or modify October/November records.
 3. Publish the updated app assets, including `index.html`, `group-challenge.js`,
-   `cheerleader.js`, `group-challenge.css`, and `service-worker.js`. Version 42
+   `cheerleader.js`, `group-challenge.css`, and `service-worker.js`. Version 43
    lets existing installations detect the update without reinstalling.
 4. For the encouragement-bonus update, publish the new database rules **before**
    publishing the app. In GitHub Actions, run **Monthly cheerleaders** manually
@@ -39,6 +39,16 @@ copied from previous months. October and November rules and data stay unchanged.
    it does not assign cheerleaders. The existing Google/GitHub OIDC connection
    described in SETUP-NOVEMBER.md must be configured and working.
    No December cheerleader schedule is generated.
+
+### Undoing a December rest choice
+
+After selecting Rest, tap the same button again (now labelled **Undo rest - log
+activities instead**) to reopen logging before midnight Pacific. The weekly goal
+and rest allowance are retained. If the remaining days in the week are required
+rest days, the button stays disabled with an explanation. This update requires
+publishing the regenerated `database.rules.json` before the updated app, because
+December previously prevented edits to saved Rest entries. Owner/date restrictions
+remain in place; October and November rules are unchanged.
 
 ### Conditional WhatsApp encouragement bonus
 

@@ -122,7 +122,9 @@ assert.equal(attempt(tree,{'groupChallengeDecember2026/a/entries/2026-12-08':ent
 assert.equal(attempt(tree,{'groupChallengeDecember2026/a/entries/2026-12-14':entry},'a',pacificMidnight(2026,11,14)).allowed,true);
 assert.equal(attempt(tree,{'groupChallengeDecember2026/a/entries/2026-12-21':entry},'a',pacificMidnight(2026,11,21)).allowed,false);
 result=attempt(tree,{[path]:{rest:true}},'a',time);assert.equal(result.allowed,true);
-assert.equal(attempt(result.after,{[path]:entry},'a',time).allowed,false);
+assert.equal(attempt(result.after,{[path]:entry},'a',time).allowed,true);
+assert.equal(attempt(result.after,{[path]:null},'a',time).allowed,true);
+assert.equal(attempt(result.after,{[path]:null},'a',pacificMidnight(2026,11,8)).allowed,false);
 // Check generation is repeatable and historical rules are untouched.
 assert.deepEqual(require('./build-month-rules.cjs').buildRules({rules}),{rules});
 const ui=context();
@@ -204,3 +206,48 @@ async function verifyAutomaticDoubles() {
   console.log('PASS: automatic first eligible logged double, zero-point exclusion, weekly reuse guard/reset, manual override, removal fallback, and saved choice preservation.');
 }
 verifyAutomaticDoubles().catch(error=>{console.error(error);process.exitCode=1;});
+async function verifyDecemberRestUndo() {
+  const undo=context('2026-12-10T20:00:00Z');
+  await undo(`(async()=>{
+    let undoDay=10;
+    getChallengeDateParts=()=>({year:2026,month:12,day:undoDay});
+    participants=[{uid:'a',name:'A',returning:true,startDate:'2026-12-07'}]; ownedUid='a';
+    entriesByUid={a:{}};
+    for (const d of [7,8,9]) entriesByUid.a[challengeKey(d)]={selected:['squats'],values:{squats:100}};
+    entriesByUid.a[challengeKey(10)]={rest:true};
+    encouragementDays={'2026-12-10':{eligible:true}}; encouragementByUid={a:{'2026-12-10':true}};
+    let writes=0; render=()=>{}; saveOwnedRecord=async()=>{writes++;}; showToast=()=>{};
+    assert.equal(canUndoRestToday(),true); assert.equal(canLogToday(),false);
+    renderDecemberRest();
+    assert.equal(document.getElementById('restButton').textContent,'Undo rest - log activities instead');
+    assert.equal(document.getElementById('restButton').disabled,false);
+    const goal=computeTeamGoalThroughDay(20);
+    await undoRestToday();
+    assert.equal(writes,1); assert.equal(getPlayerEntry('a',challengeKey(10)),null);
+    assert.equal(canLogToday(),true); assert.equal(canChooseRestToday(),true);
+    assert.equal(computeTeamGoalThroughDay(20),goal);
+    assert.equal(encouragementPoints('a',challengeKey(10)),10);
+    renderDecemberRest();
+    assert.equal(document.getElementById('festiveRestMessage').classList.contains('hidden'),true);
+    // Choosing Rest again remains possible; cancelling is saved through the normal guarded path.
+    await setOwnedEntry(challengeKey(10),{rest:true,selected:[],values:{}});
+    assert.equal(canUndoRestToday(),true);
+    saveOwnedRecord=async()=>{throw new Error('offline');}; fetchAll=async()=>{};
+    await undoRestToday();
+    assert.equal(getPlayerEntry('a',challengeKey(10)).rest,true);
+    assert.equal(canLogToday(),false); assert.equal(pendingOwnedSaves,0);
+    // Rest is mandatory if the remaining days are needed to use the allowance.
+    undoDay=12;
+    delete entriesByUid.a[challengeKey(10)];
+    for (const d of [10,11]) entriesByUid.a[challengeKey(d)]={selected:['squats'],values:{squats:100}};
+    entriesByUid.a[challengeKey(12)]={rest:true};
+    assert.equal(canUndoRestToday(),false);
+    renderDecemberRest(); assert.equal(document.getElementById('restButton').disabled,true);
+    // After two earlier rests, a mistakenly saved third Rest can be removed.
+    entriesByUid.a[challengeKey(8)]={rest:true}; entriesByUid.a[challengeKey(9)]={rest:true};
+    assert.equal(canUndoRestToday(),true);
+    undoDay=21; assert.equal(canUndoRestToday(),false);
+  })()`);
+  console.log('PASS: December same-button rest undo, goal/bonus preservation, activity reopening, required-rest guard, failed-save rollback, and completion lock.');
+}
+verifyDecemberRestUndo().catch(error=>{console.error(error);process.exitCode=1;});

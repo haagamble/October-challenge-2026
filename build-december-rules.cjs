@@ -8,8 +8,8 @@ function addDecemberRules(result) {
   member.name['.validate']=`data.exists() ? newData.val() === data.val() : (newData.isString() && newData.val().length >= 1 && newData.val().length <= 30 && newData.val().matches(/^[^ ](.*[^ ])?$/) && (!${prior} || newData.val() === (${nov}.exists() ? ${nov}.child('name').val() : ${old}.child('name').val())))`;
   member.returning['.validate']=`data.exists() ? newData.val() === data.val() : (newData.isBoolean() && newData.val() === ${prior})`;
   const entry=structuredClone(r.groupChallengeOctober2026.$uid.entries.$date);
-  entry['.write']=`auth != null && auth.uid === $uid && root.child('groupChallengeDecember2026').child($uid).exists() && (${Array.from({length:14},(_,i)=>{const d=i+7;return `($date === '2026-12-${String(d).padStart(2,'0')}' && now >= ${pacificMidnight(2026,11,d)} && now < ${pacificMidnight(2026,11,d+1)})`;}).join(' || ')}) && (!data.child('rest').exists() || newData.child('rest').val() === true)`;
-  entry['.validate']="$date.matches(/^2026-12-(0[7-9]|1[0-9]|20)$/) && (!newData.hasChild('rest') || (!newData.hasChild('selected') && !newData.hasChild('values') && !newData.hasChild('pullupType') && !newData.hasChild('doubleActivity'))) && (!data.child('rest').exists() || newData.child('rest').val() === true)";
+  entry['.write']=`auth != null && auth.uid === $uid && root.child('groupChallengeDecember2026').child($uid).exists() && (${Array.from({length:14},(_,i)=>{const d=i+7;return `($date === '2026-12-${String(d).padStart(2,'0')}' && now >= ${pacificMidnight(2026,11,d)} && now < ${pacificMidnight(2026,11,d+1)})`;}).join(' || ')})`;
+  entry['.validate']="$date.matches(/^2026-12-(0[7-9]|1[0-9]|20)$/) && (!newData.hasChild('rest') || (!newData.hasChild('selected') && !newData.hasChild('values') && !newData.hasChild('pullupType') && !newData.hasChild('doubleActivity')))";
   entry.selected=structuredClone(r.groupChallengeNovember2026.$uid.entries.$date.selected);
   entry.selected.$index['.validate']=entry.selected.$index['.validate'].replace('|running','');
   entry.values.$activity['.validate']=entry.values.$activity['.validate'].replace('|running','')+' && newData.val() % 1 === 0';

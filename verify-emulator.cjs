@@ -91,7 +91,10 @@ async function main(){
   await denied(decPath(8),{token:a.idToken,method:'PUT',value:decEntry});
   await allowed(decPath(8),{token:a.idToken,method:'PUT',value:{...decEntry,doubleActivity:'plank'}});
   await allowed(decPath(8),{token:a.idToken,method:'PUT',value:{rest:true}});
-  await denied(decPath(8),{token:a.idToken,method:'PUT',value:{...decEntry,doubleActivity:'plank'}});
+  await allowed(decPath(8),{token:a.idToken,method:'PUT',value:{...decEntry,doubleActivity:'plank'}});
+  await allowed(decPath(8),{token:a.idToken,method:'PUT',value:{rest:true}});
+  await allowed(decPath(8),{token:a.idToken,method:'PUT',value:null});
+  await allowed(decPath(8),{token:a.idToken,method:'PUT',value:{rest:true}});
   const encouragementPath=`${decMember}/encouragement/2026-12-08`;
   await denied(encouragementPath,{token:a.idToken,method:'PUT',value:true});
   await allowed('encouragementDecember2026/days/2026-12-08',{admin:true,method:'PUT',value:{eligible:true,previousGoal:300,previousScore:290}});
@@ -110,7 +113,7 @@ async function main(){
   await denied(decPath(21),{token:a.idToken,method:'PUT',value:decEntry});
   await denied(decPath(20),{token:a.idToken,method:'PUT',value:decEntry});
   assert.deepEqual(await allowed('groupChallengeOctober2026',{admin:true}),seed.groupChallengeOctober2026);
-  console.log('PASS: December emulator joining, owner/date guards, unique weekly doubles, week reset, immutable rest, and end cutoff.');
+  console.log('PASS: December emulator joining, owner/date guards, unique weekly doubles, week reset, same-day rest undo, and end cutoff.');
   console.log('PASS: actual Firebase emulator compiles rules and verifies server timestamps, names, owner/date limits, private assignments, atomic claim totals, and October boundary/isolation.');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;}).finally(()=>rulesAt());
