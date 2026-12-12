@@ -2139,7 +2139,7 @@ function setupDecemberView() {
       'Count each exercise only once, in one category. For example, weighted squats go under Squats/Lunges or Strength, not both.'
     ]],
     ['Are there assigned cheerleaders?', [
-      'No assigned cheerleaders for December. If we finished yesterday behind our cumulative target, everyone who has joined can claim 10 bonus points after encouraging the WhatsApp group today. The offer stays open all day, including on rest days. One claim per person per day; you can undo it that day. These points do not double, increase the goal, or count toward the 400 Club, activity averages, or participation starts.'
+      'No assigned cheerleaders for December. If we finished yesterday below our daily target or behind our cumulative target, everyone who has joined can claim 10 bonus points after encouraging the WhatsApp group today. The offer stays open all day, including on rest days. One claim per person per day; you can undo it that day. These points do not double, increase the goal, or count toward the 400 Club, activity averages, or participation starts.'
     ]]
   ];
   for (const [title, paragraphs] of sections) {
@@ -2257,14 +2257,25 @@ function encouragementPoints(uid, key) {
     encouragementDays[key]?.eligible === true && encouragementByUid[uid]?.[key] === true ? 10 : 0;
 }
 
+// Use the same frozen result in the trusted job and local preview.
+function makeEncouragementSnapshot(key) {
+  const yesterday = Number(key.slice(-2)) - 1;
+  const previousGoal = decemberGoal(yesterday);
+  const previousScore = computeMonthTotalBeforeDate(key);
+  const yesterdayKey = challengeKey(yesterday);
+  const previousDailyGoal = Math.max(0, previousGoal - decemberGoal(yesterday - 1));
+  const previousDailyScore = previousScore - computeMonthTotalBeforeDate(yesterdayKey);
+  return {eligible: yesterday >= START_DAY && (
+    (previousGoal > 0 && previousScore < previousGoal) ||
+    (previousDailyGoal > 0 && previousDailyScore < previousDailyGoal)
+  ), previousGoal, previousScore, previousDailyGoal, previousDailyScore};
+}
+
 function ensureLocalEncouragementDay() {
   if (!TEST_MODE || !IS_DECEMBER || !isInChallengeMonth()) return;
   const key = actualTodayKey();
   if (encouragementDays[key]) return;
-  const yesterday = getCurrentDate().getUTCDate() - 1;
-  const previousGoal = decemberGoal(yesterday);
-  const previousScore = computeMonthTotalBeforeDate(key);
-  encouragementDays[key] = {eligible: yesterday >= START_DAY && previousGoal > 0 && previousScore < previousGoal, previousGoal, previousScore};
+  encouragementDays[key] = makeEncouragementSnapshot(key);
   const data = JSON.parse(localStorage.getItem(TEST_STORAGE_KEY) || '{}');
   localStorage.setItem(TEST_STORAGE_KEY, JSON.stringify({...data, encouragementDays}));
 }
@@ -2274,6 +2285,22 @@ function canClaimEncouragement() {
     participants.some(person => person.uid === ownedUid) && encouragementDays[actualTodayKey()]?.eligible === true;
 }
 
+function encouragementMessage(day) {
+  const missedDaily = day.previousDailyGoal > 0 && day.previousDailyScore < day.previousDailyGoal;
+  const behindOverall = day.previousGoal > 0 && day.previousScore < day.previousGoal;
+  let message;
+  if (missedDaily && behindOverall) {
+    message = "We missed yesterday's daily target and we're behind overall. Let's rally together today!";
+  } else if (missedDaily) {
+    message = "We fell a little short of yesterday's daily target. Let's give each other a boost today!";
+  } else if (behindOverall) {
+    message = "We're a little behind our overall challenge target. A little encouragement can help us catch up!";
+  } else {
+    message = "Let's give each other a boost today!";
+  }
+  return message + " Share a little encouragement, a funny meme, or celebrate someone's effort in WhatsApp.";
+}
+
 function renderEncouragement() {
   const card = document.getElementById('encouragementCard');
   if (!card) return;
@@ -2281,6 +2308,7 @@ function renderEncouragement() {
     encouragementDays[actualTodayKey()]?.eligible === true;
   card.classList.toggle('hidden', !visible);
   if (!visible) return;
+  document.getElementById('encouragementMessage').textContent = encouragementMessage(encouragementDays[actualTodayKey()]);
   const checkbox = document.getElementById('encouragementClaim');
   checkbox.checked = encouragementByUid[ownedUid]?.[actualTodayKey()] === true;
   checkbox.disabled = !canClaimEncouragement();

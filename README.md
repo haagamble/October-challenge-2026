@@ -31,7 +31,7 @@ copied from previous months. October and November rules and data stay unchanged.
 2. In Firebase Data, set only `settingsDecember2026/joinOpen` to boolean `true`.
    Do not replace the database root or modify October/November records.
 3. Publish the updated app assets, including `index.html`, `group-challenge.js`,
-   `cheerleader.js`, `group-challenge.css`, and `service-worker.js`. Version 43
+   `cheerleader.js`, `group-challenge.css`, and `service-worker.js`. Version 44
    lets existing installations detect the update without reinstalling.
 4. For the encouragement-bonus update, publish the new database rules **before**
    publishing the app. In GitHub Actions, run **Monthly cheerleaders** manually
@@ -53,8 +53,9 @@ remain in place; October and November rules are unchanged.
 ### Conditional WhatsApp encouragement bonus
 
 The card is hidden unless the team finished the previous Pacific day below its
-cumulative target. Day one never qualifies. Today catching up or falling behind
-cannot change today's offer. Every joined member can claim once after posting
+daily target or its cumulative target. Day one never qualifies. Today catching up or falling behind
+cannot change today's offer. The card's message reflects whether we missed the
+daily target, are behind overall, or both, using the saved results. Every joined member can claim once after posting
 encouragement in WhatsApp, including on rest days, and undo the claim that day.
 The 10 points count in personal/team totals, history, pace, and final team recap;
 they do not double or affect activity averages, goals, participation starts,

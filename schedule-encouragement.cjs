@@ -1,4 +1,4 @@
-// A trusted daily job freezes yesterday's cumulative result for every participant.
+// A trusted daily job freezes yesterday's daily and cumulative results.
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -16,9 +16,8 @@ function makeEncouragementDay(roster, days, now) {
     entriesByUid = Object.fromEntries(participants.map(person=>[person.uid,sanitizeEntries(person.entries || {})]));
     encouragementByUid = Object.fromEntries(participants.map(person=>[person.uid,person.encouragement || {}]));
     encouragementDays = savedDays;
-    const key = actualTodayKey(), day = Number(key.slice(-2));
-    const previousGoal = decemberGoal(day-1), previousScore = computeMonthTotalBeforeDate(key);
-    JSON.stringify({date:key,eligible:day>7 && previousGoal>0 && previousScore<previousGoal,previousGoal,previousScore});
+    const key = actualTodayKey();
+    JSON.stringify({date:key,...makeEncouragementSnapshot(key)});
   `,context));
 }
 async function runEncouragementJob({rest, now=Date.now()}) {

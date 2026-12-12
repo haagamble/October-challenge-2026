@@ -15,6 +15,25 @@ assert.equal(makeEncouragementDay(roster,{},pacificMidnight(2026,11,7)).eligible
 // A same-day join must not increase yesterday's goal.
 behind.new={name:'New',returning:true,joinedAt:now};
 assert.equal(makeEncouragementDay(behind,{},now).previousGoal,3000);
+// A missed daily target qualifies even with a cumulative surplus.
+const dailyRoster = structuredClone(roster);
+for (const person of Object.values(dailyRoster)) {
+  person.entries['2026-12-07'].doubleActivity = 'squats';
+  person.entries['2026-12-08'] = structuredClone(activity);
+}
+dailyRoster.p0.entries['2026-12-08'].values.squats = 90;
+const nextDay = pacificMidnight(2026,11,9) + 3600000;
+const dailyMiss = makeEncouragementDay(dailyRoster,{},nextDay);
+assert.equal(dailyMiss.previousDailyGoal,3000);
+assert.equal(dailyMiss.previousDailyScore,2990);
+assert.ok(dailyMiss.previousScore > dailyMiss.previousGoal);
+assert.equal(dailyMiss.eligible,true);
+dailyRoster.p0.entries['2026-12-08'].values.squats = 100;
+assert.equal(makeEncouragementDay(dailyRoster,{},nextDay).eligible,false);
+// Cumulative shortfall still qualifies when yesterday met its daily target.
+for (const person of Object.values(dailyRoster)) delete person.entries['2026-12-07'].doubleActivity;
+dailyRoster.p0.entries['2026-12-07'].values.squats = 90;
+assert.equal(makeEncouragementDay(dailyRoster,{},nextDay).eligible,true);
 const nodes=new Map(),storage=new Map();
 function element(){const classes=new Set();return {classList:{toggle:(name,on)=>on?classes.add(name):classes.delete(name),contains:name=>classes.has(name)},checked:false,disabled:false};}
 const document={getElementById(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);}};
@@ -26,7 +45,19 @@ async function main(){
   entriesByUid={a:{'2026-12-07':{selected:['squats'],values:{squats:90}},'2026-12-08':{selected:['walking','plank','squats'],values:{walking:40,plank:300,squats:90},doubleActivity:'walking'}},b:{}};
   encouragementDays={'2026-12-08':{eligible:false}};
   renderEncouragement(); assert.equal(document.getElementById('encouragementCard').classList.contains('hidden'),true);
-  encouragementDays['2026-12-08'].eligible=true;
+  encouragementDays['2026-12-08']={eligible:true,previousGoal:6000,previousScore:6500,previousDailyGoal:3000,previousDailyScore:2900};
+  renderEncouragement();
+  assert.match(document.getElementById('encouragementMessage').textContent,/fell a little short/);
+  encouragementDays['2026-12-08'].previousScore=5900;
+  renderEncouragement();
+  assert.match(document.getElementById('encouragementMessage').textContent,/rally together/);
+  encouragementDays['2026-12-08'].previousDailyScore=3000;
+  renderEncouragement();
+  assert.match(document.getElementById('encouragementMessage').textContent,/help us catch up/);
+  delete encouragementDays['2026-12-08'].previousDailyGoal;
+  delete encouragementDays['2026-12-08'].previousDailyScore;
+  renderEncouragement();
+  assert.match(document.getElementById('encouragementMessage').textContent,/help us catch up/);
   render=()=>renderEncouragement(); showToast=()=>{};
   renderEncouragement(); assert.equal(document.getElementById('encouragementClaim').disabled,false);
   const goal=computeTeamGoalThroughDay(20);
