@@ -3,8 +3,10 @@ on:
   schedule:
     # November 2 at 00:17 Pacific in 2026, with retries on days 3–7.
     - cron: '17 8 2-7 11 *'
-    # December midnight Pacific, with retries; eligibility is saved only once.
-    - cron: '10,25,40 8 7-20 12 *'
+    # Spread retries across the day to recover from delayed/dropped scheduled runs.
+    # Include Dec 21 UTC for the end of Dec 20 Pacific; the job guards local dates.
+    # Existing eligibility is never replaced.
+    - cron: '17,47 * 7-21 12 *'
   workflow_dispatch:
     inputs:
       mode:

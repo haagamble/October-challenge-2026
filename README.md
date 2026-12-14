@@ -65,8 +65,10 @@ or verify WhatsApp content.
 `schedule-encouragement.cjs` uses the same scoring functions as the app to freeze
 `encouragementDecember2026/days/YYYY-MM-DD` from completed days. Clients can read
 but cannot create or edit these eligibility records. The existing **Monthly
-cheerleaders** workflow runs at 00:10 Pacific December 7-20, with retries at 00:25
-and 00:40; GitHub can delay scheduled jobs. Until a day's record is saved, the
+cheerleaders** workflow retries every half hour, at minutes 17 and 47, during
+December 7-21 UTC; the job only creates records for December 7-20 Pacific.
+GitHub can delay or drop scheduled runs, so these retries provide more chances
+to initialize the day. Until a day's record is saved, the
 card stays hidden. Manual mode **encouragement** initializes today's record if
 needed. ETag writes make retries idempotent and preserve the original decision.
 Only today's owner can save a boolean claim under
