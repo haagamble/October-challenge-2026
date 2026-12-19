@@ -18,6 +18,32 @@ function context(now='2026-12-07T20:00:00Z') {
   vm.runInContext(source,ctx); return code=>vm.runInContext(code,ctx);
 }
 const run=context();
+// Tomorrow must not offer Rest after both weekly rest days have been used.
+context('2026-12-19T20:00:00Z')(`
+  participants=[{uid:'a',name:'A',returning:true,startDate:'2026-12-07'}]; ownedUid='a';
+  entriesByUid={a:{}};
+  for(const d of [14,16,17,18]) entriesByUid.a[challengeKey(d)]={selected:['squats'],values:{squats:100}};
+  entriesByUid.a[challengeKey(15)]={rest:true};
+  renderDecemberRest();
+  assert.equal(document.getElementById('weekSchedule').children[6].textContent,'Dec 20: Choose one activity to double, or take Rest');
+  entriesByUid.a[challengeKey(19)]={rest:true};
+  renderDecemberRest();
+  const rows=document.getElementById('weekSchedule').children;
+  assert.equal(rows[1].textContent,'Dec 15: Rest');
+  assert.equal(rows[5].textContent,'Dec 19: Rest');
+  assert.equal(rows[6].textContent,'Dec 20: Choose one activity to double');
+`);
+// Progress counts challenge days, including today, rather than calendar dates.
+for (const [date, expected] of [['2026-12-06','0/0'],['2026-12-07','1/1'],['2026-12-19','13/13'],['2026-12-20','14/14'],['2026-12-21','14/14']]) {
+  context(`${date}T20:00:00Z`)(`
+    participants=[{uid:'a',name:'A',returning:true,startDate:'2026-12-07'}]; ownedUid='a';
+    entriesByUid={a:{}};
+    for(let d=7;d<=20;d++) entriesByUid.a[challengeKey(d)]={selected:['squats'],values:{squats:100}};
+    for(const id of ['historyButton','personalMonth','personalToday','personalAverage','personalParticipation','personalActivities']) els[id]=document.getElementById(id);
+    renderPersonalSummary();
+    assert.equal(els.personalParticipation.textContent,${JSON.stringify(expected)});
+  `);
+}
 run(`
  assert.equal(MONTH_KEY,'2026-12'); assert.equal(DAILY_PERSON_GOAL,300);
  assert.equal(isChallengeDateKey('2026-12-06'),false); assert.equal(isChallengeDateKey('2026-12-21'),false);

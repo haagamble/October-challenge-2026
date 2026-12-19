@@ -1396,7 +1396,7 @@ function renderPersonalSummary() {
   els.personalMonth.textContent = formatNumber(computePlayerMonthTotal(ownedUid));
   els.personalToday.textContent = formatNumber(computePlayerTotalsForDate(ownedUid, todayKey) + cheerBonus(ownedUid, todayKey) + encouragementPoints(ownedUid, todayKey));
   els.personalAverage.textContent = formatNumber(computePlayerDailyAverage(ownedUid));
-  const participationDays = isBeforeChallenge() ? 0 : getDaysElapsed();
+  const participationDays = isBeforeChallenge() ? 0 : getDaysElapsed() - START_DAY + 1;
   els.personalParticipation.textContent = `${participationDays ? computePlayerParticipationDays(ownedUid, todayKey) : 0}/${participationDays}`;
   renderPersonalActivities(getPlayerEntry(ownedUid, todayKey));
 }
@@ -2050,11 +2050,13 @@ function renderDecemberRest() {
   }
   document.getElementById('weekScheduleTitle').textContent=`Choose your doubles: December ${week.start}-${week.end}`;
   const list=document.getElementById('weekSchedule'); list.replaceChildren();
+  const usedRestDays = week.restDays.filter(d => challengeKey(d) <= actualTodayKey()).length;
+  const hasRestRemaining = usedRestDays < week.allowance || getParticipationStartDay(ownedUid) === null;
   for(let d=week.start;d<=week.end;d++) {
     const item=document.createElement('li'), id=decemberDouble(ownedUid,challengeKey(d));
     const key = challengeKey(d);
     const actualRest = week.restDays.includes(d) && key <= actualTodayKey();
-    item.textContent = `Dec ${d}: ${actualRest ? 'Rest' : id ? getActivity(id).name + ' - 2x' : 'Choose one activity to double, or take Rest'}`;
+    item.textContent = `Dec ${d}: ${actualRest ? 'Rest' : id ? getActivity(id).name + ' - 2x' : hasRestRemaining ? 'Choose one activity to double, or take Rest' : 'Choose one activity to double'}`;
     list.appendChild(item);
   }
 }
